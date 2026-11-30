@@ -325,7 +325,7 @@ class ChatExchangeServiceTest {
     private static TrackEditorialCatalogueDto card(UUID trackId, String trackName, String artistName, String albumName) {
         return new TrackEditorialCatalogueDto(
             UUID.randomUUID(), trackId, trackName, 562_000, "https://open.spotify.com/track/x", null, albumName, UUID.randomUUID(), artistName,
-            trackName + " — the log", "12", "A dek.", Instant.now(), 3, false
+            trackName + " — the log", 12, "A dek.", Instant.now(), 3, false
         );
     }
 

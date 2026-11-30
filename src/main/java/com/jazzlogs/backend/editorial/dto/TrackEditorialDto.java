@@ -24,7 +24,7 @@ import java.util.List;
  */
 public record TrackEditorialDto(
     String title,
-    String logNumber,
+    int logNumber,
     String dek,
     String coverImageUrl,
     String principalImageUrl,

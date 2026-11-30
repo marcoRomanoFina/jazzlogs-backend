@@ -25,7 +25,7 @@ import java.util.UUID;
 public record FeaturedTrackDto(
     UUID id,
     String title,
-    String logNumber,
+    int logNumber,
     String dek,
     UUID trackId,
     String trackName,

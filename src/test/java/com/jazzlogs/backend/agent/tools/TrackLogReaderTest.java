@@ -98,7 +98,7 @@ class TrackLogReaderTest {
         assertThat(result.track().performers()).extracting(TrackPerformerEntry::artistName).containsExactly("Bill Evans");
 
         assertThat(result.log().title()).isEqualTo("A Reader Test Log");
-        assertThat(result.log().logNumber()).isEqualTo("42");
+        assertThat(result.log().logNumber()).isEqualTo(9401);
         assertThat(result.log().dek()).isEqualTo("The dek.");
         assertThat(result.log().blocks()).extracting(TrackLogReader.Block::text).containsExactly("The hook.", "The context.");
         assertThat(result.log().blocks()).extracting(TrackLogReader.Block::contentCategory)
@@ -124,7 +124,7 @@ class TrackLogReaderTest {
     private Track persistTrackWithLog() {
         Track track = persistTrack();
         editorialService.upsertTrackEditorial(track.getId(), new TrackEditorialRequest(
-            "A Reader Test Log", "42", "The dek.",
+            "A Reader Test Log", 9401, "The dek.",
             List.of(
                 new BlockRequest(EditorialBlockType.LEAD, null, "The hook.", BlockContentCategory.HOOK),
                 new BlockRequest(EditorialBlockType.PARA, "Where it came from", "The context.", BlockContentCategory.CONTEXT)

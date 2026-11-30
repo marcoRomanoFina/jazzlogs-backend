@@ -63,7 +63,7 @@ public class EditorialService {
         TrackEditorial editorial = trackEditorialRepository.findByTrackId(trackId)
             .orElseGet(() -> new TrackEditorial(track));
         editorial.update(request.title(), request.dek(), request.logNumber());
-        TrackEditorial saved = saveWithUniqueTitle(() -> trackEditorialRepository.save(editorial));
+        TrackEditorial saved = saveWithUniqueTitleAndLogNumber(() -> trackEditorialRepository.save(editorial));
 
         upsertBlocks(saved, request.blocks());
 
@@ -109,8 +109,9 @@ public class EditorialService {
 
     /**
      * Flushes right after {@code save}, not left to commit time — {@code
-     * uk_track_editorials_title} is what actually rejects a reused title,
-     * but {@code JpaRepository.save} on a new entity only schedules the
+     * uk_track_editorials_title} and {@code uk_track_editorials_log_number}
+     * are what actually reject a reused title or log number, but {@code
+     * JpaRepository.save} on a new entity only schedules the
      * INSERT for flush time by default; without an explicit flush here, the
      * constraint violation would surface outside this method (at commit, or
      * worse, only after the caller already spent an OpenAI embedding call
@@ -121,14 +122,26 @@ public class EditorialService {
      * only wraps repository method calls, not a direct {@code
      * EntityManager.flush()}, so both are caught here.
      */
-    private TrackEditorial saveWithUniqueTitle(Supplier<TrackEditorial> save) {
+    private TrackEditorial saveWithUniqueTitleAndLogNumber(Supplier<TrackEditorial> save) {
         try {
             TrackEditorial saved = save.get();
             entityManager.flush();
             return saved;
         } catch (DataIntegrityViolationException | ConstraintViolationException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Another editorial already uses this title", e);
+            String reason = violatedConstraint(e).contains("uk_track_editorials_log_number")
+                ? "Another editorial already uses this log number"
+                : "Another editorial already uses this title";
+            throw new ResponseStatusException(HttpStatus.CONFLICT, reason, e);
         }
+    }
+
+    /** The database's own message for {@code e}, which names the unique constraint it broke. */
+    private static String violatedConstraint(RuntimeException e) {
+        Throwable cause = e;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        return String.valueOf(cause.getMessage());
     }
 
     @Transactional
@@ -246,6 +259,34 @@ public class EditorialService {
     public List<EditorialTrackSummaryDto> getRecentEditorials(int n, UUID currentUserId) {
         int limit = Math.min(Math.max(n, 1), MAX_RECENT_EDITORIALS);
         List<EditorialTrackSummaryRow> rows = trackEditorialRepository.findRecent(PageRequest.of(0, limit));
+
+        List<UUID> ids = rows.stream().map(EditorialTrackSummaryRow::id).toList();
+        Set<UUID> liked = likeService.hasUserLikedBatch(currentUserId, LikeableEntityType.EDITORIAL, ids);
+
+        return rows.stream().map(row -> toEditorialTrackSummaryDto(row, liked.contains(row.id()))).toList();
+    }
+
+    /** How many log numbers on each side of the requested one {@link #getEditorialsAroundLog} looks at. */
+    private static final int LOGS_AROUND = 3;
+
+    /**
+     * Log {@code logNumber} and the logs numbered up to {@link #LOGS_AROUND} before
+     * and after it, by number rather than by position: a number with no log is just
+     * missing from the result, so log 1 comes back with 2–4 only.
+     *
+     * @param logNumber     the log in the middle
+     * @param currentUserId used only to compute each result's {@code likedByCurrentUser}
+     * @return the logs found, in log-number order
+     * @throws ResponseStatusException 404 if there is no log {@code logNumber}
+     */
+    @Transactional(readOnly = true)
+    public List<EditorialTrackSummaryDto> getEditorialsAroundLog(int logNumber, UUID currentUserId) {
+        if (!trackEditorialRepository.existsByLogNumber(logNumber)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No log number " + logNumber);
+        }
+        List<EditorialTrackSummaryRow> rows = trackEditorialRepository.findByLogNumberBetween(
+            logNumber - LOGS_AROUND, logNumber + LOGS_AROUND
+        );
 
         List<UUID> ids = rows.stream().map(EditorialTrackSummaryRow::id).toList();
         Set<UUID> liked = likeService.hasUserLikedBatch(currentUserId, LikeableEntityType.EDITORIAL, ids);

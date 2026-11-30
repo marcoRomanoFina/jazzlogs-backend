@@ -77,7 +77,7 @@ class EditorialServiceTest {
     void upsertTrackEditorial_persists() {
         Track track = persistTrack("Test Track");
 
-        TrackEditorialRequest request = new TrackEditorialRequest("A Title", "1", "A dek", List.of());
+        TrackEditorialRequest request = new TrackEditorialRequest("A Title", 9101, "A dek", List.of());
 
         TrackEditorial saved = editorialService.upsertTrackEditorial(track.getId(), request);
 
@@ -90,13 +90,13 @@ class EditorialServiceTest {
         Track trackA = persistTrack("Unique Title Track A");
         Track trackB = persistTrack("Unique Title Track B");
         editorialService.upsertTrackEditorial(
-            trackA.getId(), new TrackEditorialRequest("Duplicate Title Test", "1", "dek", List.of())
+            trackA.getId(), new TrackEditorialRequest("Duplicate Title Test", 9102, "dek", List.of())
         );
 
         ResponseStatusException ex = catchThrowableOfType(
             ResponseStatusException.class,
             () -> editorialService.upsertTrackEditorial(
-                trackB.getId(), new TrackEditorialRequest("Duplicate Title Test", "1", "dek", List.of())
+                trackB.getId(), new TrackEditorialRequest("Duplicate Title Test", 9103, "dek", List.of())
             )
         );
 
@@ -104,14 +104,33 @@ class EditorialServiceTest {
     }
 
     @Test
+    void upsertTrackEditorial_rejectsALogNumberAnotherLogAlreadyHas() {
+        Track trackA = persistTrack("Unique Log Number Track A");
+        Track trackB = persistTrack("Unique Log Number Track B");
+        editorialService.upsertTrackEditorial(
+            trackA.getId(), new TrackEditorialRequest("First Log With 9116", 9116, "dek", List.of())
+        );
+
+        ResponseStatusException ex = catchThrowableOfType(
+            ResponseStatusException.class,
+            () -> editorialService.upsertTrackEditorial(
+                trackB.getId(), new TrackEditorialRequest("Second Log With 9116", 9116, "dek", List.of())
+            )
+        );
+
+        assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(ex.getReason()).isEqualTo("Another editorial already uses this log number");
+    }
+
+    @Test
     void upsertTrackEditorial_allowsReSavingWithItsOwnUnchangedTitle() {
         Track track = persistTrack("Resave Title Track");
         editorialService.upsertTrackEditorial(
-            track.getId(), new TrackEditorialRequest("Resave Same Title", "1", "dek", List.of())
+            track.getId(), new TrackEditorialRequest("Resave Same Title", 9104, "dek", List.of())
         );
 
         TrackEditorial resaved = editorialService.upsertTrackEditorial(
-            track.getId(), new TrackEditorialRequest("Resave Same Title", "1", "new dek", List.of())
+            track.getId(), new TrackEditorialRequest("Resave Same Title", 9104, "new dek", List.of())
         );
 
         assertThat(resaved.getDek()).isEqualTo("new dek");
@@ -127,7 +146,7 @@ class EditorialServiceTest {
 
         BlockRequest block = new BlockRequest(EditorialBlockType.PARA, null, "Some editorial prose.", BlockContentCategory.CONTEXT);
         TrackEditorial saved = editorialService.upsertTrackEditorial(
-            track.getId(), new TrackEditorialRequest("Metadata Test Editorial", "1", "dek", List.of(block))
+            track.getId(), new TrackEditorialRequest("Metadata Test Editorial", 9105, "dek", List.of(block))
         );
 
         Map<String, Object> metadata = saved.getBlocks().get(0).getEmbeddingMetadata();
@@ -145,7 +164,7 @@ class EditorialServiceTest {
 
         editorialService.upsertTrackEditorial(
             persistTrack("Count Test Track").getId(),
-            new TrackEditorialRequest("Count Test Editorial", "1", "dek", List.of())
+            new TrackEditorialRequest("Count Test Editorial", 9106, "dek", List.of())
         );
 
         assertThat(editorialService.countEditorials()).isEqualTo(before + 1);
@@ -155,7 +174,7 @@ class EditorialServiceTest {
     void listEditorials_matchesByEditorialTitleOrTrackName() {
         Track track = persistTrack("Searchable Track Name");
         editorialService.upsertTrackEditorial(
-            track.getId(), new TrackEditorialRequest("A Wholly Different Title", "1", "dek", List.of())
+            track.getId(), new TrackEditorialRequest("A Wholly Different Title", 9107, "dek", List.of())
         );
 
         Page<TrackEditorialCatalogueDto> byTitle = editorialService.listEditorials(
@@ -177,7 +196,7 @@ class EditorialServiceTest {
             null, null, null, null, null, null
         ));
         TrackEditorial editorial = editorialService.upsertTrackEditorial(
-            track.getId(), new TrackEditorialRequest("Catalogue Test Editorial", "1", "A dek", List.of())
+            track.getId(), new TrackEditorialRequest("Catalogue Test Editorial", 9108, "A dek", List.of())
         );
         editorial.updateCoverImageUrl("http://img.example/editorial-cover.jpg");
 
@@ -193,7 +212,7 @@ class EditorialServiceTest {
         assertThat(dto.albumName()).isEqualTo("Catalogue Test Album");
         assertThat(dto.albumId()).isEqualTo(album.getId());
         assertThat(dto.artistName()).isEqualTo("Catalogue Test Album Artist");
-        assertThat(dto.logNumber()).isEqualTo("1");
+        assertThat(dto.logNumber()).isEqualTo(9108);
         assertThat(dto.dek()).isEqualTo("A dek");
         assertThat(dto.likedByCurrentUser()).isFalse();
     }
@@ -213,11 +232,11 @@ class EditorialServiceTest {
             album, null, "Not Featured Track", null, null, null, null, null, null, null, null, null
         ));
         TrackEditorial featuredEditorial = editorialService.upsertTrackEditorial(
-            featuredTrack.getId(), new TrackEditorialRequest("Featured Track Editorial", "1", "dek", List.of())
+            featuredTrack.getId(), new TrackEditorialRequest("Featured Track Editorial", 9109, "dek", List.of())
         );
         featuredEditorial.updateCoverImageUrl("http://img.example/featured-editorial-cover.jpg");
         editorialService.upsertTrackEditorial(
-            otherTrack.getId(), new TrackEditorialRequest("Not Featured Track Editorial", "1", "dek", List.of())
+            otherTrack.getId(), new TrackEditorialRequest("Not Featured Track Editorial", 9110, "dek", List.of())
         );
 
         trackRepository.markFeatured(featuredTrack.getId());
@@ -226,7 +245,7 @@ class EditorialServiceTest {
 
         assertThat(featured).extracting("title").containsExactly("Featured Track Editorial");
         FeaturedTrackDto dto = featured.get(0);
-        assertThat(dto.logNumber()).isEqualTo("1");
+        assertThat(dto.logNumber()).isEqualTo(9109);
         assertThat(dto.trackName()).isEqualTo("Featured Track");
         assertThat(dto.imageUrl()).isEqualTo("http://img.example/featured-editorial-cover.jpg");
         assertThat(dto.albumName()).isEqualTo("Featured Track Album");
@@ -237,7 +256,7 @@ class EditorialServiceTest {
     void setTrackEditorialCoverImage_uploadsUnderItsOwnKeyAndPersistsTheReturnedUrl() {
         Track track = persistTrack("Track Image Track");
         editorialService.upsertTrackEditorial(
-            track.getId(), new TrackEditorialRequest("Track Image Editorial", "1", "dek", List.of())
+            track.getId(), new TrackEditorialRequest("Track Image Editorial", 9111, "dek", List.of())
         );
         MockMultipartFile file = new MockMultipartFile("file", "image.jpg", "image/jpeg", "fake-bytes".getBytes());
         when(imageStorageService.upload("track-editorials/" + track.getId() + "/cover", file))
@@ -265,7 +284,7 @@ class EditorialServiceTest {
     void setTrackEditorialPrincipalImage_uploadsUnderItsOwnKey() {
         Track track = persistTrack("Track Layout Images Track");
         editorialService.upsertTrackEditorial(
-            track.getId(), new TrackEditorialRequest("Track Layout Images Editorial", "1", "dek", List.of())
+            track.getId(), new TrackEditorialRequest("Track Layout Images Editorial", 9112, "dek", List.of())
         );
         MockMultipartFile principal = new MockMultipartFile("file", "principal.jpg", "image/jpeg", "principal-bytes".getBytes());
         when(imageStorageService.upload("track-editorials/" + track.getId() + "/principal", principal)).thenReturn("http://img/principal.jpg");
@@ -281,7 +300,7 @@ class EditorialServiceTest {
         for (int i = 0; i < 16; i++) {
             Track track = persistTrack("Recent Editorial Track " + i);
             editorialService.upsertTrackEditorial(
-                track.getId(), new TrackEditorialRequest("Recent Editorial " + i, "1", "dek", List.of())
+                track.getId(), new TrackEditorialRequest("Recent Editorial " + i, 9500 + i, "dek", List.of())
             );
         }
 
@@ -298,7 +317,7 @@ class EditorialServiceTest {
 
         editorialService.upsertTrackEditorial(
             track.getId(), new TrackEditorialRequest(
-                "Latest Editorial", "42", "A dek",
+                "Latest Editorial", 9113, "A dek",
                 List.of(new BlockRequest(EditorialBlockType.LEAD, null, "A hook preview", BlockContentCategory.HOOK))
             )
         );
@@ -313,7 +332,7 @@ class EditorialServiceTest {
     void getRecentEditorials_reflectsTheRequestingUsersOwnLike_notJustTheRawCount() {
         Track track = persistTrack("Liked Recent Track");
         TrackEditorial saved = editorialService.upsertTrackEditorial(
-            track.getId(), new TrackEditorialRequest("Liked Recent Editorial", "1", "dek", List.of())
+            track.getId(), new TrackEditorialRequest("Liked Recent Editorial", 9114, "dek", List.of())
         );
         UUID likingUserId = UUID.randomUUID();
         likeService.addLike(likingUserId, LikeableEntityType.EDITORIAL, saved.getId());
@@ -334,7 +353,7 @@ class EditorialServiceTest {
             null, null, null, null, null, null, null
         ));
         Track withoutLog = persistTrack("Uncarded Track");
-        editorialService.upsertTrackEditorial(withLog.getId(), new TrackEditorialRequest("Carded Log", "9", "A dek.", List.of()));
+        editorialService.upsertTrackEditorial(withLog.getId(), new TrackEditorialRequest("Carded Log", 9115, "A dek.", List.of()));
         entityManager.flush();
         entityManager.clear();
 
@@ -345,7 +364,7 @@ class EditorialServiceTest {
         assertThat(card.trackId()).isEqualTo(withLog.getId());
         assertThat(card.trackName()).isEqualTo("Carded Track");
         assertThat(card.title()).isEqualTo("Carded Log");
-        assertThat(card.logNumber()).isEqualTo("9");
+        assertThat(card.logNumber()).isEqualTo(9115);
         assertThat(card.albumName()).isEqualTo(withLog.getAlbum().getName());
         assertThat(card.durationMs()).isEqualTo(562_000);
         assertThat(card.spotifyUrl()).isEqualTo("https://open.spotify.com/track/carded");
@@ -362,6 +381,48 @@ class EditorialServiceTest {
         return albumRepository.save(new Album(
             List.of(artist), name, null, null, null, 2024, 1
         ));
+    }
+
+    // Log numbers far above the real catalogue's, which these tests run alongside.
+    @Test
+    void getEditorialsAroundLog_returnsThreeOnEachSide_inLogNumberOrder() {
+        for (int number = 9000; number <= 9008; number++) {
+            persistLog(number);
+        }
+
+        List<EditorialTrackSummaryDto> result = editorialService.getEditorialsAroundLog(9004, UUID.randomUUID());
+
+        assertThat(result).extracting(EditorialTrackSummaryDto::logNumber)
+            .containsExactly(9001, 9002, 9003, 9004, 9005, 9006, 9007);
+    }
+
+    @Test
+    void getEditorialsAroundLog_leavesMissingNumbersOut_andSortsNumerically() {
+        persistLog(9997);
+        persistLog(9999);
+        persistLog(10000);
+        persistLog(10003);
+
+        List<EditorialTrackSummaryDto> result = editorialService.getEditorialsAroundLog(10000, UUID.randomUUID());
+
+        assertThat(result).extracting(EditorialTrackSummaryDto::logNumber)
+            .containsExactly(9997, 9999, 10000, 10003);
+    }
+
+    @Test
+    void getEditorialsAroundLog_unknownLogNumber_is404() {
+        ResponseStatusException ex = catchThrowableOfType(
+            ResponseStatusException.class, () -> editorialService.getEditorialsAroundLog(999_999, UUID.randomUUID())
+        );
+
+        assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    private void persistLog(int logNumber) {
+        Track track = persistTrack("Around Log Track " + logNumber);
+        editorialService.upsertTrackEditorial(
+            track.getId(), new TrackEditorialRequest("Around Log " + logNumber, logNumber, "dek", List.of())
+        );
     }
 
     private Track persistTrack(String name) {

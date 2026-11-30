@@ -149,7 +149,7 @@ public class TrackLogReader {
 
     /** The log's header and body; {@code blocks} are in reading order. */
     public record Log(
-        String title, String logNumber, String dek, String publishedOn, List<Block> blocks
+        String title, int logNumber, String dek, String publishedOn, List<Block> blocks
     ) {
     }
 

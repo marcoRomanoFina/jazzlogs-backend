@@ -115,7 +115,7 @@ class EditorialContentToolTest {
             List.of(new TrackPerformerEntry(UUID.randomUUID(), "Bill Evans", "SIDEMAN", List.of("PIANO"), false))
         );
         Log log = new Log(
-            "The Question and the Answer", "42", "A dek.", "2026-09-01",
+            "The Question and the Answer", 42, "A dek.", "2026-09-01",
             List.of(
                 new Block(EditorialBlockType.LEAD, BlockContentCategory.HOOK, null, "Two notes."),
                 new Block(EditorialBlockType.PARA, BlockContentCategory.CONTEXT, "Where it came from", "Recorded in 1959.")
