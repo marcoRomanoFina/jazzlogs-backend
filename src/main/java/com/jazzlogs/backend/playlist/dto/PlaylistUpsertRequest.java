@@ -11,8 +11,8 @@ import com.jazzlogs.backend.playlist.PlaylistType;
 // POST/DELETE/PATCH /playlists/{id}/tracks and PUT /playlists/{id}/tracks/reorder,
 // not as part of this upsert. No published field either — every playlist
 // starts a draft and publish state only ever changes via POST/DELETE
-// /playlists/{id}/publish, same reasoning as featured/cover having their own
-// endpoints instead of living on this upsert. type, unlike published, IS
+// /playlists/{id}/publish, same reasoning as featured and the images having
+// their own endpoints instead of living on this upsert. type, unlike published, IS
 // part of this upsert — it's a plain classification, not a guarded state
 // transition, so it doesn't need its own endpoint. styleCodes/moodCodes/contextCodes/
 // instrumentCodes: null/omitted is treated as an empty list (clears that
@@ -22,7 +22,6 @@ public record PlaylistUpsertRequest(
     @NotBlank String title,
     String tagline,
     String description,
-    String coverImageUrl,
     String spotifyUrl,
     @NotNull PlaylistType type,
     List<String> styleCodes,

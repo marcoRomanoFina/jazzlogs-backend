@@ -279,7 +279,7 @@ class PlaylistServiceTest {
     @Test
     void create_persistsType() {
         PlaylistUpsertRequest request = new PlaylistUpsertRequest(
-            "The Long Road", null, null, null, null, PlaylistType.JOURNEY, List.of(), List.of(), List.of(), List.of()
+            "The Long Road", null, null, null, PlaylistType.JOURNEY, List.of(), List.of(), List.of(), List.of()
         );
 
         Playlist created = playlistService.create(request);
@@ -385,7 +385,7 @@ class PlaylistServiceTest {
     @Test
     void replaceTags_setsFeaturedInstrumentsToo() {
         Playlist created = playlistService.create(new PlaylistUpsertRequest(
-            "instrument-tags", null, null, null, null, PlaylistType.STANDARD,
+            "instrument-tags", null, null, null, PlaylistType.STANDARD,
             List.of(), List.of(), List.of(), List.of("PIANO", "DRUMS")
         ));
 
@@ -530,6 +530,19 @@ class PlaylistServiceTest {
     }
 
     @Test
+    void update_keepsTheUploadedCover() {
+        UUID playlistId = persistPlaylist("cover-kept");
+        MockMultipartFile file = new MockMultipartFile("file", "cover.jpg", "image/jpeg", "fake-bytes".getBytes());
+        when(imageStorageService.upload("playlists/" + playlistId + "/cover", file))
+            .thenReturn("http://localhost:9000/jazzlogs-images/playlists/" + playlistId + "/cover.jpg");
+        playlistService.setCoverImage(playlistId, file);
+
+        PlaylistDetailDto updated = playlistService.update(playlistId, upsertRequestWithTags("cover-kept, renamed", List.of()));
+
+        assertThat(updated.coverImageUrl()).isEqualTo("http://localhost:9000/jazzlogs-images/playlists/" + playlistId + "/cover.jpg");
+    }
+
+    @Test
     void setCoverImage_rejectsUnknownPlaylist() {
         MockMultipartFile file = new MockMultipartFile("file", "cover.jpg", "image/jpeg", "fake-bytes".getBytes());
 
@@ -559,54 +572,6 @@ class PlaylistServiceTest {
 
         ResponseStatusException ex = catchThrowableOfType(
             ResponseStatusException.class, () -> playlistService.setPrincipalImage(UUID.randomUUID(), file)
-        );
-
-        assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-    }
-
-    @Test
-    void setBannerImage_uploadsUnderThePlaylistsOwnKeyAndPersistsTheReturnedUrl() {
-        UUID playlistId = persistPlaylist("banner-set");
-        MockMultipartFile file = new MockMultipartFile("file", "banner.jpg", "image/jpeg", "fake-bytes".getBytes());
-        when(imageStorageService.upload("playlists/" + playlistId + "/banner", file))
-            .thenReturn("http://localhost:9000/jazzlogs-images/playlists/" + playlistId + "/banner.jpg");
-
-        playlistService.setBannerImage(playlistId, file);
-
-        PlaylistDetailDto dto = playlistService.getPlaylistDetail(playlistId, null, true);
-        assertThat(dto.bannerImageUrl()).isEqualTo("http://localhost:9000/jazzlogs-images/playlists/" + playlistId + "/banner.jpg");
-    }
-
-    @Test
-    void setBannerImage_rejectsUnknownPlaylist() {
-        MockMultipartFile file = new MockMultipartFile("file", "banner.jpg", "image/jpeg", "fake-bytes".getBytes());
-
-        ResponseStatusException ex = catchThrowableOfType(
-            ResponseStatusException.class, () -> playlistService.setBannerImage(UUID.randomUUID(), file)
-        );
-
-        assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-    }
-
-    @Test
-    void setFooterImage_uploadsUnderThePlaylistsOwnKeyAndPersistsTheReturnedUrl() {
-        UUID playlistId = persistPlaylist("footer-set");
-        MockMultipartFile file = new MockMultipartFile("file", "footer.jpg", "image/jpeg", "fake-bytes".getBytes());
-        when(imageStorageService.upload("playlists/" + playlistId + "/footer", file))
-            .thenReturn("http://localhost:9000/jazzlogs-images/playlists/" + playlistId + "/footer.jpg");
-
-        playlistService.setFooterImage(playlistId, file);
-
-        PlaylistDetailDto dto = playlistService.getPlaylistDetail(playlistId, null, true);
-        assertThat(dto.footerImageUrl()).isEqualTo("http://localhost:9000/jazzlogs-images/playlists/" + playlistId + "/footer.jpg");
-    }
-
-    @Test
-    void setFooterImage_rejectsUnknownPlaylist() {
-        MockMultipartFile file = new MockMultipartFile("file", "footer.jpg", "image/jpeg", "fake-bytes".getBytes());
-
-        ResponseStatusException ex = catchThrowableOfType(
-            ResponseStatusException.class, () -> playlistService.setFooterImage(UUID.randomUUID(), file)
         );
 
         assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
@@ -736,7 +701,7 @@ class PlaylistServiceTest {
 
     private UUID persistPlaylist(String title, PlaylistType type, boolean published) {
         PlaylistUpsertRequest request = new PlaylistUpsertRequest(
-            title, null, null, null, null, type, List.of(), List.of(), List.of(), List.of()
+            title, null, null, null, type, List.of(), List.of(), List.of(), List.of()
         );
         UUID id = playlistService.create(request).getId();
         if (published) {
@@ -747,7 +712,7 @@ class PlaylistServiceTest {
 
     private PlaylistUpsertRequest upsertRequestWithTags(String title, List<String> styleCodes) {
         return new PlaylistUpsertRequest(
-            title, null, null, null, null, PlaylistType.STANDARD, styleCodes, List.of(), List.of(), List.of()
+            title, null, null, null, PlaylistType.STANDARD, styleCodes, List.of(), List.of(), List.of()
         );
     }
 
