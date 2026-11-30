@@ -115,4 +115,20 @@ public interface TrackEditorialRepository extends LikeableRepository<TrackEditor
         ORDER BY te.createdAt DESC
         """)
     List<EditorialTrackSummaryRow> findRecent(Pageable pageable);
+
+    boolean existsByLogNumber(int logNumber);
+
+    /** The editorials numbered {@code from} to {@code to}, both included, in log-number order. */
+    @Query("""
+        SELECT new com.jazzlogs.backend.editorial.EditorialTrackSummaryRow(
+            te.id, te.title, te.logNumber, te.dek,
+            t.id, t.name, te.coverImageUrl, alb.name, alb.artists[0].name, te.createdAt, te.likeCount
+        )
+        FROM TrackEditorial te
+        JOIN te.track t
+        JOIN t.album alb
+        WHERE te.logNumber BETWEEN :from AND :to
+        ORDER BY te.logNumber
+        """)
+    List<EditorialTrackSummaryRow> findByLogNumberBetween(@Param("from") int from, @Param("to") int to);
 }

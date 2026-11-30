@@ -8,6 +8,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -64,6 +65,12 @@ public class EditorialController {
         @AuthenticationPrincipal Jwt jwt
     ) {
         return editorialService.getRecentEditorials(n, userService.resolveFromJwt(jwt).getId());
+    }
+
+    /** Log {@code logNumber} with up to three logs on each side of it — see {@link EditorialService#getEditorialsAroundLog}. */
+    @GetMapping("/by-log/{logNumber}/around")
+    public List<EditorialTrackSummaryDto> around(@PathVariable int logNumber, @AuthenticationPrincipal Jwt jwt) {
+        return editorialService.getEditorialsAroundLog(logNumber, userService.resolveFromJwt(jwt).getId());
     }
 
     /** The most recently created editorial, including its preview hook. */

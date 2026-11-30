@@ -49,7 +49,7 @@ public class TrackEditorial {
     // Admin-set — the number JazzLogs itself refers to this log by, updated
     // alongside title/dek via the same upsert.
     @Column(name = "log_number", nullable = false)
-    private String logNumber;
+    private int logNumber;
 
     @Column(columnDefinition = "TEXT")
     private String dek;
@@ -83,7 +83,7 @@ public class TrackEditorial {
         this.track = track;
     }
 
-    public void update(String title, String dek, String logNumber) {
+    public void update(String title, String dek, int logNumber) {
         this.title = title;
         this.dek = dek;
         this.logNumber = logNumber;

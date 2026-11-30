@@ -24,7 +24,7 @@ import java.util.UUID;
 public record EditorialTrackSummaryDto(
     UUID id,
     String title,
-    String logNumber,
+    int logNumber,
     String dek,
     UUID trackId,
     String trackName,

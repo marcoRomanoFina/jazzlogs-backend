@@ -318,9 +318,12 @@ class TrackServiceTest {
 
     // setFeatured requires a TrackEditorial to already exist — every scenario
     // here needs one except the dedicated "rejects with no editorial" test.
+    // Log numbers are unique, and these run alongside the real catalogue's.
+    private int nextLogNumber = 9201;
+
     private Track persistTrack(String name) {
         Track track = persistTrackWithoutEditorial(name);
-        editorialService.upsertTrackEditorial(track.getId(), new TrackEditorialRequest(name + " Editorial", "1", "dek", List.of()));
+        editorialService.upsertTrackEditorial(track.getId(), new TrackEditorialRequest(name + " Editorial", nextLogNumber++, "dek", List.of()));
         return track;
     }
 

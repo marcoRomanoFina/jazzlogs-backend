@@ -158,7 +158,7 @@ class TrackSearchServiceTest {
     void aLogMatchingInSeveralBlocks_isStillOneCandidate() {
         Track track = persistTrack("Two Nocturnes");
         editorialService.upsertTrackEditorial(track.getId(), new TrackEditorialRequest(
-            "Two Nocturnes Log", "7", "dek",
+            "Two Nocturnes Log", 9301, "dek",
             List.of(
                 new BlockRequest(EditorialBlockType.LEAD, null, "first nocturne", BlockContentCategory.HOOK),
                 new BlockRequest(EditorialBlockType.PARA, null, "second nocturne", BlockContentCategory.CONTEXT)
@@ -174,7 +174,7 @@ class TrackSearchServiceTest {
     void quoteBlocks_areNeverWhatATrackMatchesOn() {
         Track track = persistTrack("Quoted Nocturne");
         editorialService.upsertTrackEditorial(track.getId(), new TrackEditorialRequest(
-            "Quoted Nocturne Log", "7", "dek",
+            "Quoted Nocturne Log", 9302, "dek",
             List.of(
                 new BlockRequest(EditorialBlockType.QUOTE, null, "a nocturne, said someone", BlockContentCategory.MOOD_AND_ATMOSPHERE),
                 new BlockRequest(EditorialBlockType.PARA, null, "plain", BlockContentCategory.CONTEXT)
@@ -257,6 +257,9 @@ class TrackSearchServiceTest {
         return vector;
     }
 
+    // Log numbers are unique, and these run alongside the real catalogue's.
+    private int nextLogNumber = 9311;
+
     private Track persistTrackWithLog(String name, String blockText) {
         return persistTrackWithLog(name, blockText, null);
     }
@@ -264,7 +267,7 @@ class TrackSearchServiceTest {
     private Track persistTrackWithLog(String name, String blockText, Level energy) {
         Track track = persistTrack(name, energy);
         editorialService.upsertTrackEditorial(track.getId(), new TrackEditorialRequest(
-            name + " Log", "7", "dek",
+            name + " Log", nextLogNumber++, "dek",
             List.of(new BlockRequest(EditorialBlockType.PARA, null, blockText, BlockContentCategory.MOOD_AND_ATMOSPHERE))
         ));
         return track;

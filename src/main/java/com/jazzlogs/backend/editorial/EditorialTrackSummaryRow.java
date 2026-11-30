@@ -13,7 +13,7 @@ import java.util.UUID;
 public record EditorialTrackSummaryRow(
     UUID id,
     String title,
-    String logNumber,
+    int logNumber,
     String dek,
     UUID trackId,
     String trackName,

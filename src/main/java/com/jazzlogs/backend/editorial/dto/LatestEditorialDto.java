@@ -26,7 +26,7 @@ public record LatestEditorialDto(
     String trackName,
     String albumName,
     String title,
-    String logNumber,
+    int logNumber,
     String dek,
     String coverImageUrl,
     String principalImageUrl,

@@ -16,7 +16,7 @@ public record TrackEditorialCatalogueRow(
     UUID albumId,
     String artistName,
     String title,
-    String logNumber,
+    int logNumber,
     String dek,
     Instant createdAt,
     int likeCount
