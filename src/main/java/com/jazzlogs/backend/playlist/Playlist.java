@@ -42,17 +42,11 @@ public class Playlist {
     @Column(name = "cover_image_url")
     private String coverImageUrl;
 
-    // Three more, distinct from coverImageUrl (the catalogue/card thumbnail)
-    // — used to lay out the playlist detail page. Same upload-only contract
-    // as coverImageUrl: never set via update(...), only via their own endpoints.
+    // The detail page's hero image, distinct from coverImageUrl (the
+    // catalogue/card thumbnail). Both are upload-only: never set via
+    // update(...), only via their own endpoints.
     @Column(name = "principal_image_url")
     private String principalImageUrl;
-
-    @Column(name = "banner_image_url")
-    private String bannerImageUrl;
-
-    @Column(name = "footer_image_url")
-    private String footerImageUrl;
 
     @Column(name = "spotify_url")
     private String spotifyUrl;
@@ -88,14 +82,12 @@ public class Playlist {
         String title,
         String tagline,
         String description,
-        String coverImageUrl,
         String spotifyUrl,
         PlaylistType type
     ) {
         this.title = title;
         this.tagline = tagline;
         this.description = description;
-        this.coverImageUrl = coverImageUrl;
         this.spotifyUrl = spotifyUrl;
         this.type = type;
     }
@@ -104,14 +96,12 @@ public class Playlist {
         String title,
         String tagline,
         String description,
-        String coverImageUrl,
         String spotifyUrl,
         PlaylistType type
     ) {
         this.title = title;
         this.tagline = tagline;
         this.description = description;
-        this.coverImageUrl = coverImageUrl;
         this.spotifyUrl = spotifyUrl;
         this.type = type;
     }
@@ -129,14 +119,6 @@ public class Playlist {
 
     public void updatePrincipalImageUrl(String principalImageUrl) {
         this.principalImageUrl = principalImageUrl;
-    }
-
-    public void updateBannerImageUrl(String bannerImageUrl) {
-        this.bannerImageUrl = bannerImageUrl;
-    }
-
-    public void updateFooterImageUrl(String footerImageUrl) {
-        this.footerImageUrl = footerImageUrl;
     }
 
     /** See {@code PlaylistService.publish}. */

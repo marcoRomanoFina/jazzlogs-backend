@@ -18,8 +18,6 @@ public record PlaylistDetailDto(
     String description,
     String coverImageUrl,
     String principalImageUrl,
-    String bannerImageUrl,
-    String footerImageUrl,
     String spotifyUrl,
     PlaylistType type,
     boolean published,

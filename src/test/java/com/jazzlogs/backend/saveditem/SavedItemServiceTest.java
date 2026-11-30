@@ -155,7 +155,7 @@ class SavedItemServiceTest {
     // test doesn't care about and which would require a live Neo4j to succeed.
     private UUID persistPlaylist() {
         Playlist playlist = playlistRepository.save(new Playlist(
-            "Test Playlist", null, null, null, null, PlaylistType.STANDARD
+            "Test Playlist", null, null, null, PlaylistType.STANDARD
         ));
         return playlist.getId();
     }
