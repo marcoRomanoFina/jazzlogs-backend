@@ -16,8 +16,6 @@ public record SeriesDetailDto(
     String description,
     String coverImageUrl,
     String principalImageUrl,
-    String bannerImageUrl,
-    String footerImageUrl,
     SeriesStatus status,
     int likeCount,
     boolean likedByCurrentUser,
