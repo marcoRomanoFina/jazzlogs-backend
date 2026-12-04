@@ -90,15 +90,15 @@ All routes except `/public/**` require a `Authorization: Bearer <supabase-jwt>` 
 
 ## Agent tools
 
-The recommendation chat (`POST /chats/{chatId}/messages`) is backed by a plain LLM tool-calling loop against the OpenAI Responses API (`AgentOrchestrator`) — no agent framework, just iterate-until-`submit_final_answer`. Each tool is a `JazzTool` subclass owning both its JSON schema and its execution logic; adding a new one is a new `@Component`, no separate registration step.
+The chat (`POST /chats`, `POST /chats/{chatId}/messages`) is backed by a single tool-calling loop against the OpenAI Responses API (`JazzlogsAgent`), streamed to the client over SSE. Each iteration chains to the previous one with `previous_response_id`; the last one is forced to answer without tools. The turn closes when the model answers with a JSON object instead of a tool call — the API enforces its schema — and the server checks every recommended id against the catalog before saving anything. Each tool is a `JazzTool` subclass owning both its JSON schema and its execution logic; adding a new one is a new `@Component`, no separate registration step.
 
 | Tool | What it does |
 |---|---|
 | `RESOLVE_JAZZLOGS_ENTITY` | Free-text album/track/artist name → ranked catalog id candidates, via Postgres `pg_trgm` fuzzy search |
-| `EDITORIAL_CONTENT` | Full or filtered text of an editorial's blocks, given an id already resolved |
-| `GRAPH_FILTER` | Ranks candidates of ONE entity type (Album, Track, or Artist — call again for another) by Neo4j graph-topology overlap with style/rhythm/mood/context/instrument filters. Returns which specific dimensions matched per candidate (not just a score) and excludes items the user already listened to or rated by default |
-| `SEMANTIC_SEARCH` | pgvector similarity search over editorial content, scoped to a candidate set of ONE entity type (typically `GRAPH_FILTER`'s output, but works standalone) and ONE content category per call. No shared state between the two — the candidate set is passed explicitly, never fused/reranked server-side |
-| `submit_final_answer` | Not dispatched like the others — intercepted by the orchestrator to close a turn; carries the structured recommendation metadata alongside the model's plain-text answer |
+| `FIND_TRACKS` | Candidate tracks from a description (pgvector similarity over the logs' text) plus vocabulary tags, levels and an album/artist scope; each comes with the passage of its log closest to the request |
+| `EDITORIAL_CONTENT` | Everything JazzLogs has on one track: its metadata, personnel and complete log |
+
+**Why no agent framework.** Spring AI and LangChain4j were both considered. When the loop was built, Spring AI did not support the Responses API, which is needed to combine tool calling with a reasoning model; it does now, but only statelessly, without `previous_response_id` chaining. LangChain4j would save the loop, the tool schemas and the parsing, but not the parts that make this agent what it is — the tools themselves, the prompt, server-side id validation, persisting a chat only when its turn succeeds — while taking away control over the forced final iteration, per-tool progress events and prompt caching. Writing the loop directly on the API kept that control at a cost of a few hundred lines.
 
 ## Running locally
 
