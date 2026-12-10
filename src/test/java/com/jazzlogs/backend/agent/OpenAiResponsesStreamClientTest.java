@@ -62,7 +62,7 @@ class OpenAiResponsesStreamClientTest {
 
     @BeforeEach
     void setUp() {
-        client = new OpenAiResponsesStreamClient("sk-test-key", "gpt-5.6-luna", List.of());
+        client = new OpenAiResponsesStreamClient("sk-test-key", "gpt-6-luna", List.of());
         ReflectionTestUtils.setField(client, "client", mockClient);
     }
 
@@ -169,7 +169,7 @@ class OpenAiResponsesStreamClientTest {
 
     @Test
     void blankApiKey_throwsInsteadOfBuildingAClient() {
-        OpenAiResponsesStreamClient noKeyClient = new OpenAiResponsesStreamClient("", "gpt-5.6-luna", List.of());
+        OpenAiResponsesStreamClient noKeyClient = new OpenAiResponsesStreamClient("", "gpt-6-luna", List.of());
 
         assertThatThrownBy(() -> noKeyClient.streamTurn(List.of(), null, false))
             .isInstanceOf(IllegalStateException.class)
@@ -182,7 +182,7 @@ class OpenAiResponsesStreamClientTest {
     // the double-checked lock never let two threads each build their own.
     @Test
     void lazyClientInit_isThreadSafeUnderConcurrentFirstAccess() throws Exception {
-        OpenAiResponsesStreamClient freshClient = new OpenAiResponsesStreamClient("sk-fake-test-key", "gpt-5.6-luna", List.of());
+        OpenAiResponsesStreamClient freshClient = new OpenAiResponsesStreamClient("sk-fake-test-key", "gpt-6-luna", List.of());
         int threadCount = 16;
         ExecutorService pool = Executors.newFixedThreadPool(threadCount);
         try {
@@ -269,7 +269,7 @@ class OpenAiResponsesStreamClientTest {
             .id(id)
             .output(output)
             .createdAt(0.0)
-            .model("gpt-5.6-luna")
+            .model("gpt-6-luna")
             .parallelToolCalls(true)
             .toolChoice(ToolChoiceOptions.AUTO)
             .tools(List.of())
