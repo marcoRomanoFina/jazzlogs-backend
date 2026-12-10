@@ -43,7 +43,9 @@ public class FindTracksTool extends JazzTool {
                     + "atmosphere, character, how it is played (\"slow, spacious piano trio that never raises "
                     + "its voice\"). Candidates are ranked by how closely their logs speak to this. Describe "
                     + "only what the user actually indicated: do not invent detail to make it fuller, and "
-                    + "leave out instructions like \"recommend\" or \"find\"."
+                    + "leave out instructions like \"recommend\" or \"find\". Always in English, whatever "
+                    + "language the user writes in: the logs are in English, and a description in another "
+                    + "language matches them worse."
             )),
             Map.entry("styles", codesOf(StyleVocabulary.class)),
             Map.entry("moods", codesOf(MoodVocabulary.class)),
