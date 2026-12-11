@@ -96,6 +96,7 @@ The chat (`POST /chats`, `POST /chats/{chatId}/messages`) is backed by a single 
 |---|---|
 | `RESOLVE_JAZZLOGS_ENTITY` | Free-text album/track/artist name → ranked catalog id candidates, via Postgres `pg_trgm` fuzzy search |
 | `FIND_TRACKS` | Candidate tracks from a description (pgvector similarity over the logs' text) plus vocabulary tags, levels and an album/artist scope; each comes with the passage of its log closest to the request |
+| `FIND_LOGS` | A log by its number, or the newest ones — for "log #12" or "the last log" |
 | `EDITORIAL_CONTENT` | Everything JazzLogs has on one track: its metadata, personnel and complete log |
 
 **Why no agent framework.** Spring AI and LangChain4j were both considered. When the loop was built, Spring AI did not support the Responses API, which is needed to combine tool calling with a reasoning model; it does now, but only statelessly, without `previous_response_id` chaining. LangChain4j would save the loop, the tool schemas and the parsing, but not the parts that make this agent what it is — the tools themselves, the prompt, server-side id validation, persisting a chat only when its turn succeeds — while taking away control over the forced final iteration, per-tool progress events and prompt caching. Writing the loop directly on the API kept that control at a cost of a few hundred lines.
