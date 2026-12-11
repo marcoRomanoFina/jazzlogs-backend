@@ -80,6 +80,23 @@ public class ChatService {
     }
 
     /**
+     * Deletes a chat for good, with its exchanges and memory (the database
+     * cascades them). Same 404 for "no such chat" and "someone else's", for
+     * the reason {@link #getOwnedChat} gives.
+     *
+     * @param chatId           the chat to delete
+     * @param requestingUserId the caller — must own the chat
+     * @throws ResponseStatusException 404 if no such chat exists, or it
+     *                                  exists but belongs to someone else
+     */
+    @Transactional
+    public void deleteChat(UUID chatId, UUID requestingUserId) {
+        if (chatRepository.deleteOwned(chatId, requestingUserId) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found: " + chatId);
+        }
+    }
+
+    /**
      * Maps a {@link Chat} entity to its API response shape.
      *
      * @param chat the entity to map

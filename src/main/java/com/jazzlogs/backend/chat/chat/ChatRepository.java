@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -36,4 +37,15 @@ public interface ChatRepository extends JpaRepository<Chat, UUID> {
      */
     @Query("SELECT c FROM Chat c JOIN FETCH c.user WHERE c.id = :id")
     Optional<Chat> findByIdWithUser(@Param("id") UUID id);
+
+    /**
+     * Deletes the chat only if {@code userId} owns it, in one statement — the
+     * ownership check and the delete cannot drift apart. Its exchanges and
+     * memory go with it through the foreign keys' ON DELETE CASCADE (V65).
+     *
+     * @return how many chats were deleted: 1, or 0 if there is no such chat or it is someone else's
+     */
+    @Modifying
+    @Query("DELETE FROM Chat c WHERE c.id = :id AND c.user.id = :userId")
+    int deleteOwned(@Param("id") UUID id, @Param("userId") UUID userId);
 }
