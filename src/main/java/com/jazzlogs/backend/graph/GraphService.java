@@ -844,6 +844,31 @@ public class GraphService {
                 .toList());
     }
 
+    /**
+     * How {@code artistId} is credited on each of {@code trackIds} — the
+     * {@code PERFORMED_ON} role, such as LEADER or SIDEMAN. A track they are
+     * not credited on is simply missing from the map.
+     */
+    public Map<UUID, String> findArtistRolesOnTracks(UUID artistId, Collection<UUID> trackIds) {
+        List<String> ids = trackIds.stream().map(UUID::toString).toList();
+        return read("read roles of artist=" + artistId + " on tracks", () ->
+            neo4jClient.query("""
+                    MATCH (:Artist {id: $artistId})-[p:PERFORMED_ON]->(tr:Track)
+                    WHERE tr.id IN $trackIds AND p.role IS NOT NULL
+                    RETURN tr.id AS trackId, p.role AS role
+                    """)
+                .bind(artistId.toString()).to("artistId")
+                .bind(ids).to("trackIds")
+                .fetch()
+                .all()
+                .stream()
+                .collect(Collectors.toMap(
+                    row -> UUID.fromString((String) row.get("trackId")),
+                    row -> (String) row.get("role"),
+                    (first, second) -> first
+                )));
+    }
+
     /** One {@link #findTracksByTags} row; keeps only the dimensions that matched something. */
     private static TaggedTrack toTaggedTrack(Map<String, Object> row) {
         Map<VocabularyDimension, List<String>> matchedTags = new EnumMap<>(VocabularyDimension.class);

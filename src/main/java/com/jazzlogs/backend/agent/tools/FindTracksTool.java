@@ -81,7 +81,9 @@ public class FindTracksTool extends JazzTool {
                 + "lookingFor decides the order, and each candidate then comes with closestPassage, the "
                 + "part of its log nearest to what you described. Returns a handful of candidates, best "
                 + "first, each with its entityId, entityName, artist, album and whether the user has "
-                + "already listened to it. A candidate is not "
+                + "already listened to it. With an artistId, each also comes with artistRole — LEADER on their "
+                + "own records, SIDEMAN where they play in someone else's band — and the ones they lead come "
+                + "first. A candidate is not "
                 + "yet something to write about: read the one you choose with EDITORIAL_CONTENT.",
             "Buscando en el catálogo"
         );

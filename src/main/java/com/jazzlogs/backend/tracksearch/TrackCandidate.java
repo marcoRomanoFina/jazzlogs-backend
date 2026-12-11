@@ -20,6 +20,8 @@ import com.jazzlogs.backend.graph.VocabularyDimension;
  * @param closestPassage  the part of its log closest to the search phrase;
  *                        {@code null} if the search had no phrase
  * @param alreadyListened whether the user this search is for has listened to it
+ * @param artistRole      when the search was scoped to an artist, how they are credited
+ *                        on this track (LEADER, SIDEMAN); {@code null} otherwise
  */
 public record TrackCandidate(
     UUID entityId,
@@ -28,7 +30,8 @@ public record TrackCandidate(
     String album,
     Map<VocabularyDimension, List<String>> matchedTags,
     Passage closestPassage,
-    boolean alreadyListened
+    boolean alreadyListened,
+    String artistRole
 ) {
 
     /**

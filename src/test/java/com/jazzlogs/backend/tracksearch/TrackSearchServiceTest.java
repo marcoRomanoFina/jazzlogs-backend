@@ -205,6 +205,39 @@ class TrackSearchServiceTest {
     }
 
     @Test
+    void artistScope_saysTheirRoleOnEachTrack_andPutsTheTracksTheyLeadFirst() {
+        Track sideman = persistTrackWithLog("As Sideman", "plain");
+        Track leader = persistTrackWithLog("As Leader", "plain");
+        UUID artistId = UUID.randomUUID();
+        when(graphService.findTracksByTags(any(), eq(null), eq(artistId), eq(null), anyInt()))
+            .thenReturn(List.of(new TaggedTrack(sideman.getId(), Map.of()), new TaggedTrack(leader.getId(), Map.of())));
+        when(graphService.findArtistRolesOnTracks(eq(artistId), anyList()))
+            .thenReturn(Map.of(sideman.getId(), "SIDEMAN", leader.getId(), "LEADER"));
+
+        List<TrackCandidate> result = trackSearchService.search(
+            new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, artistId, null), userId
+        );
+
+        assertThat(result).extracting(TrackCandidate::entityName).containsExactly("As Leader", "As Sideman");
+        assertThat(result).extracting(TrackCandidate::artistRole).containsExactly("LEADER", "SIDEMAN");
+    }
+
+    @Test
+    void noArtistScope_leavesTheRoleOut() {
+        Track track = persistTrackWithLog("Unscoped", "plain");
+        UUID albumId = track.getAlbum().getId();
+        when(graphService.findTracksByTags(any(), eq(albumId), eq(null), eq(null), anyInt()))
+            .thenReturn(List.of(new TaggedTrack(track.getId(), Map.of())));
+
+        List<TrackCandidate> result = trackSearchService.search(
+            new TrackSearchCriteria(null, null, null, null, null, null, null, null, albumId, null, null), userId
+        );
+
+        assertThat(result.get(0).artistRole()).isNull();
+        verify(graphService, never()).findArtistRolesOnTracks(any(), any());
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void levels_restrictWhatTheGraphMayReturn() {
         Track quiet = persistTrackWithLog("Low Energy", "plain", Level.LOW);

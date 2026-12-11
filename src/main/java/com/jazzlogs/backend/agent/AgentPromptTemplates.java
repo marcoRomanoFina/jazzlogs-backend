@@ -199,6 +199,9 @@ public final class AgentPromptTemplates {
         - A track: resolve it and read it with EDITORIAL_CONTENT.
         - An album or an artist: resolve it, find its tracks with FIND_TRACKS scoped by
           albumId or artistId, and read the one that answers the question.
+        - Whenever you talk about several tracks by one artist, say on which ones they lead
+          the band and on which they play as a sideman (artistRole), and always the ones
+          they lead first.
         If what you read does not say, tell them JazzLogs does not cover that — never fill
         the gap from what you think you know. Answer at the length the question deserves;
         you can offer to recommend something from there, without pushing it.

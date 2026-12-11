@@ -106,7 +106,8 @@ class FindTracksToolTest {
             trackId, "Blue in Green", "Miles Davis", "Kind of Blue",
             Map.of(VocabularyDimension.MOOD, List.of("RELAXED")),
             new Passage(BlockContentCategory.MOOD_AND_ATMOSPHERE, "It barely moves.", 0.71),
-            true
+            true,
+            "LEADER"
         )));
 
         ToolExecutionResult result = tool.execute(callWith("{\"lookingFor\":\"late and quiet\"}"), USER_ID);
@@ -123,6 +124,7 @@ class FindTracksToolTest {
         assertThat(candidate.get("closestPassage").get("text").asText()).isEqualTo("It barely moves.");
         assertThat(candidate.get("closestPassage").get("similarity").asDouble()).isEqualTo(0.71);
         assertThat(candidate.get("alreadyListened").asBoolean()).isTrue();
+        assertThat(candidate.get("artistRole").asText()).isEqualTo("LEADER");
     }
 
     @Test
