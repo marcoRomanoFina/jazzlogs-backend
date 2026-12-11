@@ -125,7 +125,7 @@ class ChatContextBuilderTest {
         String developerText = textOf(input.get(0));
         assertThat(developerText).contains("SESSION SUMMARY\n(none yet — this is the start of the conversation)");
         assertThat(developerText).contains("RECOMMENDATION HISTORY\n(none yet)");
-        assertThat(developerText).contains("Chat session id: (new chat, not yet created)");
+        assertThat(developerText).doesNotContain("Chat session id");
         assertThat(textOf(input.get(1))).isEqualTo("What should I listen to tonight?");
 
         verify(chatExchangeRepository, never()).findTop3ByChatIdOrderByCreatedAtDesc(any());

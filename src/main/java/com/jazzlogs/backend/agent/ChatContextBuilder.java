@@ -121,8 +121,8 @@ public class ChatContextBuilder {
     }
 
     /**
-     * Renders the user's current local date and time, display name, and chat
-     * id. The zone itself is never shown — the model only needs the moment,
+     * Renders the user's current local date and time and display name. No chat
+     * id: nothing the model does takes one. The zone itself is never shown — the model only needs the moment,
      * already converted — and a missing/invalid zone renders the time as
      * unknown rather than falling back to some other zone's clock: the hour
      * steers which tracks get picked (see THE USER'S MOMENT), so a wrong one
@@ -137,11 +137,9 @@ public class ChatContextBuilder {
         return """
             RUNTIME CONTEXT
             Current local date and time for the user: %s
-            User display name: %s
-            Chat session id: %s""".formatted(
+            User display name: %s""".formatted(
             localTime,
-            displayName,
-            chat.getId() == null ? "(new chat, not yet created)" : chat.getId()
+            displayName
         );
     }
 

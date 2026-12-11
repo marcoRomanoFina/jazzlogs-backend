@@ -46,11 +46,12 @@ public class EditorialContentTool extends JazzTool {
                 + "intensity, tempo feel, composition type, its style/mood/context/rhythm/instrument "
                 + "tags, and who plays what on it) and its complete log: title, log number, dek, and "
                 + "every block of its text in reading order, "
-                + "each labelled with what it covers (contentCategory). This is the last step before "
-                + "recommending: call it once you have decided which track you are recommending, and "
-                + "write your answer from what it returns — never invent editorial content. Do not use "
-                + "it to compare candidates (FIND_TRACKS already gives you what you need for that). Only a track id is valid "
-                + "here: an album or artist id is rejected.",
+                + "each labelled with what it covers (contentCategory). Call it for the track you have "
+                + "decided to recommend, for a track the user asks about or wants compared, or for one "
+                + "they named as a reference, and write your answer from what it returns — never invent "
+                + "editorial content. Do not use it to choose among FIND_TRACKS candidates: their "
+                + "closestPassage and matchedTags are what that choice is made on. Only a track id is "
+                + "valid here: an album or artist id is rejected.",
             "Leyendo la editorial"
         );
         this.trackLogReader = trackLogReader;

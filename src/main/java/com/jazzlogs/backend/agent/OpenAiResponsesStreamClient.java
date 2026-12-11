@@ -78,7 +78,7 @@ public class OpenAiResponsesStreamClient {
 
     public OpenAiResponsesStreamClient(
         @Value("${openai.api-key:}") String apiKey,
-        @Value("${agent.model.name:gpt-5.6-luna}") String model,
+        @Value("${agent.model.name:gpt-6-luna}") String model,
         List<JazzTool> tools
     ) {
         this.apiKey = apiKey;
@@ -109,7 +109,7 @@ public class OpenAiResponsesStreamClient {
         ResponseCreateParams.Builder builder = ResponseCreateParams.builder()
             .model(model)
             .inputOfResponse(input)
-            .reasoning(Reasoning.builder().effort(ReasoningEffort.LOW).context(Reasoning.Context.ALL_TURNS).build())
+            .reasoning(Reasoning.builder().effort(ReasoningEffort.MEDIUM).context(Reasoning.Context.ALL_TURNS).build())
             // Lets the model return more than one function_call in the same
             // turn — JazzlogsAgent dispatches them concurrently, up to its cap.
             .parallelToolCalls(true)

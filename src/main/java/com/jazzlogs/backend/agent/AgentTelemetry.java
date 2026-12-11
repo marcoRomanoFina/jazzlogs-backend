@@ -53,7 +53,7 @@ public class AgentTelemetry {
      */
     public AgentTelemetry(
         ObservationRegistry registry,
-        @Value("${agent.model.name:gpt-5.6-luna}") String model,
+        @Value("${agent.model.name:gpt-6-luna}") String model,
         @Value("${agent.tracing.capture-content:true}") boolean captureContent
     ) {
         this.registry = registry;
