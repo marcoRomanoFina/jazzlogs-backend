@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import com.jazzlogs.backend.album.Level;
 import com.jazzlogs.backend.graph.VocabularyDimension;
+import com.jazzlogs.backend.track.PerformanceRole;
 import com.jazzlogs.backend.vocabulary.ContextVocabulary;
 import com.jazzlogs.backend.vocabulary.InstrumentVocabulary;
 import com.jazzlogs.backend.vocabulary.MoodVocabulary;
@@ -29,7 +30,8 @@ import com.jazzlogs.backend.vocabulary.StyleVocabulary;
  * Normalizes itself: a missing tag list is an empty one and a blank phrase
  * is no phrase, so nothing downstream has to check for null.
  *
- * @param artistId an artist who plays on the track, as leader or sideman
+ * @param artistId   an artist who plays on the track, as leader or sideman
+ * @param artistRole only tracks where {@code artistId} has this role; requires {@code artistId}
  */
 public record TrackSearchCriteria(
     List<StyleVocabulary> styles,
@@ -42,6 +44,7 @@ public record TrackSearchCriteria(
     Level moodIntensity,
     UUID albumId,
     UUID artistId,
+    PerformanceRole artistRole,
     String lookingFor
 ) {
 
@@ -51,6 +54,9 @@ public record TrackSearchCriteria(
         contexts = contexts == null ? List.of() : List.copyOf(contexts);
         rhythms = rhythms == null ? List.of() : List.copyOf(rhythms);
         instruments = instruments == null ? List.of() : List.copyOf(instruments);
+        if (artistRole != null && artistId == null) {
+            throw new IllegalArgumentException("artistRole needs an artistId: it says how that artist plays on the track");
+        }
         lookingFor = lookingFor == null || lookingFor.isBlank() ? null : lookingFor.strip();
     }
 

@@ -126,7 +126,9 @@ public class TrackSearchService {
                 return List.of();
             }
         }
-        return graphService.findTracksByTags(criteria.tagCodes(), criteria.albumId(), criteria.artistId(), atTheLevels, POOL_SIZE);
+        return graphService.findTracksByTags(
+            criteria.tagCodes(), criteria.albumId(), criteria.artistId(), nameOf(criteria.artistRole()), atTheLevels, POOL_SIZE
+        );
     }
 
     private static String nameOf(Enum<?> value) {

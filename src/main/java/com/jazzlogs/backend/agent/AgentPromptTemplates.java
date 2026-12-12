@@ -221,6 +221,8 @@ public final class AgentPromptTemplates {
         - Whenever you talk about several tracks by one artist, say on which ones they lead
           the band and on which they play as a sideman (artistRole), and always the ones
           they lead first.
+          When they ask only for the ones an artist leads, or only the ones they play on as a
+          sideman, set artistRole in FIND_TRACKS instead of sorting them out yourself.
         If what you read does not say, tell them JazzLogs does not cover that — never fill
         the gap from what you think you know. Answer at the length the question deserves;
         you can offer to recommend something from there, without pushing it.

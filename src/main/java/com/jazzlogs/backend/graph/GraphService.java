@@ -796,12 +796,15 @@ public class GraphService {
      *
      * @param requestedCodes the codes to look for, per dimension; a missing
      *                       dimension is the same as an empty list
+     * @param artistRole     if not {@code null}, only tracks where {@code artistId} has this
+     *                       {@code PERFORMED_ON} role (LEADER, SIDEMAN)
      * @param onlyAmong      if not {@code null}, the only tracks that may come
      *                       back — how a condition the graph knows nothing
      *                       about (see {@code TrackSearchService}) is applied
      */
     public List<TaggedTrack> findTracksByTags(
-        Map<VocabularyDimension, List<String>> requestedCodes, UUID albumId, UUID artistId, Collection<UUID> onlyAmong, int limit
+        Map<VocabularyDimension, List<String>> requestedCodes, UUID albumId, UUID artistId, String artistRole,
+        Collection<UUID> onlyAmong, int limit
     ) {
         List<String> onlyAmongIds = onlyAmong == null ? null : onlyAmong.stream().map(UUID::toString).toList();
 
@@ -811,7 +814,7 @@ public class GraphService {
             neo4jClient.query("""
                     MATCH (tr:Track)
                     WHERE ($albumId IS NULL OR EXISTS { (:Album {id: $albumId})-[:CONTAINS]->(tr) })
-                      AND ($artistId IS NULL OR EXISTS { (:Artist {id: $artistId})-[:PERFORMED_ON]->(tr) })
+                      AND ($artistId IS NULL OR EXISTS { (:Artist {id: $artistId})-[p:PERFORMED_ON]->(tr) WHERE $artistRole IS NULL OR p.role = $artistRole })
                       AND ($onlyAmongIds IS NULL OR tr.id IN $onlyAmongIds)
                       AND ALL(code IN $instrumentCodes WHERE EXISTS { (tr)-[:FEATURES_INSTRUMENT]->(:Instrument {code: code}) })
                     WITH tr,
@@ -829,6 +832,7 @@ public class GraphService {
                     """)
                 .bind(albumId == null ? null : albumId.toString()).to("albumId")
                 .bind(artistId == null ? null : artistId.toString()).to("artistId")
+                .bind(artistRole).to("artistRole")
                 .bind(onlyAmongIds).to("onlyAmongIds")
                 .bind(requestedCodes.getOrDefault(VocabularyDimension.STYLE, List.of())).to("styleCodes")
                 .bind(requestedCodes.getOrDefault(VocabularyDimension.MOOD, List.of())).to("moodCodes")

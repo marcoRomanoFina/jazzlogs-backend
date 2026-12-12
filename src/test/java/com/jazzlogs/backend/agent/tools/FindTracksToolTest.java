@@ -27,6 +27,7 @@ import com.jazzlogs.backend.agent.ToolExecutionResult;
 import com.jazzlogs.backend.album.Level;
 import com.jazzlogs.backend.editorial.BlockContentCategory;
 import com.jazzlogs.backend.graph.VocabularyDimension;
+import com.jazzlogs.backend.track.PerformanceRole;
 import com.jazzlogs.backend.tracksearch.TrackCandidate;
 import com.jazzlogs.backend.tracksearch.TrackCandidate.Passage;
 import com.jazzlogs.backend.tracksearch.TrackSearchCriteria;
@@ -74,6 +75,37 @@ class FindTracksToolTest {
         assertThat(criteria.getValue().accessibility()).isNull();
         assertThat(criteria.getValue().albumId()).isEqualTo(albumId);
         assertThat(criteria.getValue().artistId()).isNull();
+    }
+
+    @Test
+    void artistRole_isPassedAlongWithTheArtist() {
+        UUID artistId = UUID.randomUUID();
+        when(trackSearchService.search(any(), any())).thenReturn(List.of());
+
+        tool.execute(callWith("{\"artistId\":\"" + artistId + "\",\"artistRole\":\"LEADER\"}"), USER_ID);
+
+        ArgumentCaptor<TrackSearchCriteria> criteria = ArgumentCaptor.forClass(TrackSearchCriteria.class);
+        verify(trackSearchService).search(criteria.capture(), org.mockito.ArgumentMatchers.eq(USER_ID));
+        assertThat(criteria.getValue().artistId()).isEqualTo(artistId);
+        assertThat(criteria.getValue().artistRole()).isEqualTo(PerformanceRole.LEADER);
+    }
+
+    @Test
+    void artistRoleWithoutAnArtist_throws() {
+        ToolCallRequest call = callWith("{\"artistRole\":\"LEADER\",\"lookingFor\":\"something\"}");
+
+        assertThatThrownBy(() -> tool.execute(call, USER_ID))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("needs an artistId");
+    }
+
+    @Test
+    void artistRoleOtherThanLeaderOrSideman_throws() {
+        ToolCallRequest call = callWith("{\"artistId\":\"" + UUID.randomUUID() + "\",\"artistRole\":\"COMPOSER\"}");
+
+        assertThatThrownBy(() -> tool.execute(call, USER_ID))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("LEADER or SIDEMAN");
     }
 
     @Test
