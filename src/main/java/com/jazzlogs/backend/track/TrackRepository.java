@@ -1,5 +1,7 @@
 package com.jazzlogs.backend.track;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -163,6 +165,50 @@ public interface TrackRepository extends JpaRepository<Track, UUID>, SavedItemRe
         WHERE t.id IN (:trackIds)
         """, nativeQuery = true)
     List<TrackCardRow> findCards(@Param("trackIds") Collection<UUID> trackIds);
+
+    /**
+     * Every track a user has done something with — listened to, liked its
+     * log, rated or saved for later — with each of those
+     * signals, most recent activity first. One row per track however many
+     * signals it has; {@code totalTracks} counts them all, past {@code limit}.
+     */
+    @Query(value = """
+        SELECT
+            t.id AS trackId,
+            l.listened_at IS NOT NULL AS listened,
+            lk.created_at IS NOT NULL AS likedLog,
+            r.rating AS rating,
+            s.created_at IS NOT NULL AS savedForLater,
+            GREATEST(l.listened_at, lk.created_at, r.updated_at, s.created_at) AS lastActivityAt,
+            COUNT(*) OVER () AS totalTracks
+        FROM tracks t
+        LEFT JOIN listens l ON l.user_id = :userId AND l.entity_type = 'TRACK' AND l.entity_id = t.id
+        LEFT JOIN track_editorials te ON te.track_id = t.id
+        LEFT JOIN likes lk ON lk.user_id = :userId AND lk.entity_type = 'EDITORIAL' AND lk.entity_id = te.id
+        LEFT JOIN track_ratings r ON r.user_id = :userId AND r.track_id = t.id
+        LEFT JOIN saved_items s ON s.user_id = :userId AND s.entity_type = 'TRACK' AND s.entity_id = t.id
+        WHERE COALESCE(l.listened_at, lk.created_at, r.updated_at, s.created_at) IS NOT NULL
+        ORDER BY lastActivityAt DESC
+        LIMIT :limit
+        """, nativeQuery = true)
+    List<UserTrackActivityRow> findUserActivity(@Param("userId") UUID userId, @Param("limit") int limit);
+
+    /** One row from {@link #findUserActivity}. */
+    interface UserTrackActivityRow {
+        UUID getTrackId();
+
+        boolean getListened();
+
+        boolean getLikedLog();
+
+        BigDecimal getRating();
+
+        boolean getSavedForLater();
+
+        Instant getLastActivityAt();
+
+        long getTotalTracks();
+    }
 
     /** One row from {@link #findCards}. */
     interface TrackCardRow {
