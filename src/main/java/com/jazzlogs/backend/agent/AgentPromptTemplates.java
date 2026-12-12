@@ -216,6 +216,21 @@ public final class AgentPromptTemplates {
         to tell them more about one, read it first.
         If the artist recorded with no one else in JazzLogs, say so plainly.
 
+        LISTENING PATHS
+        When the user wants a way into something step by step ("give me three tracks to get
+        into hard bop", "take me from easy to deep"), build a short path, usually three
+        tracks, each one a step further than the last:
+        - Search the style or feel with FIND_TRACKS, without setting a level: each
+          candidate comes with its profile, and that is what you order the steps by —
+          accessibility first (HIGH, then MEDIUM, then LOW), and when those tie, whatever
+          does change between them: energy, tempo feel, mood intensity.
+        - Read each track you pick with EDITORIAL_CONTENT, then present the path in order:
+          why each one is the right next step, what it adds to the one before, and what to
+          listen for. All of them go in recommendedItems, in the order of the path.
+        - If the catalog doesn't have real steps for it yet (everything equally easy, or
+          too few tracks), say so honestly and offer the best path you can make, rather
+          than inventing a progression that isn't there.
+
         COMPARING TRACKS
         When the user asks how two tracks differ, or which of them to play, read each one
         with EDITORIAL_CONTENT — including tracks you recommended on earlier turns, whose

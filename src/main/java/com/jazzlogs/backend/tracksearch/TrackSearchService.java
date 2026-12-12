@@ -184,6 +184,10 @@ public class TrackSearchService {
             card.getName(),
             card.getArtistFullName(),
             card.getAlbumName(),
+            new TrackCandidate.Profile(
+                card.getVocalProfile(), card.getEnergy(), card.getAccessibility(),
+                card.getMoodIntensity(), card.getTempoFeel(), card.getCompositionType()
+            ),
             track.matchedTags(),
             track.closestPassage(),
             alreadyListened,
@@ -205,7 +209,7 @@ public class TrackSearchService {
         );
         return candidates.stream()
             .map(c -> new TrackCandidate(
-                c.entityId(), c.entityName(), c.artistFullName(), c.album(),
+                c.entityId(), c.entityName(), c.artistFullName(), c.album(), c.profile(),
                 c.matchedTags(), c.closestPassage(), c.alreadyListened(), roles.get(c.entityId())
             ))
             .sorted(Comparator.comparing(c -> !LEADER.equals(c.artistRole())))

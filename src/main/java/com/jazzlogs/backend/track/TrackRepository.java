@@ -146,7 +146,8 @@ public interface TrackRepository extends JpaRepository<Track, UUID>, SavedItemRe
 
     /**
      * What a search result shows of each track without opening its log: its
-     * name, album and credited artists (joined with ", " in credited order,
+     * name, album, credited artists and its profile (levels, tempo, vocals,
+     * composition) (joined with ", " in credited order,
      * same as {@link #search}).
      */
     @Query(value = """
@@ -154,6 +155,12 @@ public interface TrackRepository extends JpaRepository<Track, UUID>, SavedItemRe
             t.id AS id,
             t.name AS name,
             al.name AS albumName,
+            t.vocal_profile AS vocalProfile,
+            t.energy AS energy,
+            t.accessibility AS accessibility,
+            t.mood_intensity AS moodIntensity,
+            t.tempo_feel AS tempoFeel,
+            t.composition_type AS compositionType,
             (
                 SELECT string_agg(ar.name, ', ' ORDER BY aa.position)
                 FROM album_artists aa
@@ -219,5 +226,17 @@ public interface TrackRepository extends JpaRepository<Track, UUID>, SavedItemRe
         String getAlbumName();
 
         String getArtistFullName();
+
+        String getVocalProfile();
+
+        String getEnergy();
+
+        String getAccessibility();
+
+        String getMoodIntensity();
+
+        String getTempoFeel();
+
+        String getCompositionType();
     }
 }

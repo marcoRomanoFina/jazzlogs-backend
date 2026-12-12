@@ -30,6 +30,7 @@ import com.jazzlogs.backend.graph.VocabularyDimension;
 import com.jazzlogs.backend.track.PerformanceRole;
 import com.jazzlogs.backend.tracksearch.TrackCandidate;
 import com.jazzlogs.backend.tracksearch.TrackCandidate.Passage;
+import com.jazzlogs.backend.tracksearch.TrackCandidate.Profile;
 import com.jazzlogs.backend.tracksearch.TrackSearchCriteria;
 import com.jazzlogs.backend.tracksearch.TrackSearchService;
 import com.jazzlogs.backend.vocabulary.InstrumentVocabulary;
@@ -136,6 +137,7 @@ class FindTracksToolTest {
         UUID trackId = UUID.randomUUID();
         when(trackSearchService.search(any(), any())).thenReturn(List.of(new TrackCandidate(
             trackId, "Blue in Green", "Miles Davis", "Kind of Blue",
+            new Profile("INSTRUMENTAL", "LOW", "HIGH", "HIGH", "BALLAD", "ORIGINAL"),
             Map.of(VocabularyDimension.MOOD, List.of("RELAXED")),
             new Passage(BlockContentCategory.MOOD_AND_ATMOSPHERE, "It barely moves.", 0.71),
             true,
@@ -152,6 +154,8 @@ class FindTracksToolTest {
         assertThat(candidate.get("entityName").asText()).isEqualTo("Blue in Green");
         assertThat(candidate.get("artistFullName").asText()).isEqualTo("Miles Davis");
         assertThat(candidate.get("album").asText()).isEqualTo("Kind of Blue");
+        assertThat(candidate.get("profile").get("accessibility").asText()).isEqualTo("HIGH");
+        assertThat(candidate.get("profile").get("tempoFeel").asText()).isEqualTo("BALLAD");
         assertThat(candidate.get("matchedTags").get("MOOD").get(0).asText()).isEqualTo("RELAXED");
         assertThat(candidate.get("closestPassage").get("text").asText()).isEqualTo("It barely moves.");
         assertThat(candidate.get("closestPassage").get("similarity").asDouble()).isEqualTo(0.71);
