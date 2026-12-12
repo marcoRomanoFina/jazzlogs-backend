@@ -55,7 +55,7 @@ public class FindLogsTool extends JazzTool {
                 + "latest for the newest ones — one of the two, not both; with neither you get the newest "
                 + "log. Returns each log's number and its track (entityId, entityName) — nothing else: "
                 + "read the track with EDITORIAL_CONTENT for the log itself.",
-            "Buscando el log"
+            "Finding the log"
         );
         this.trackEditorialRepository = trackEditorialRepository;
         this.objectMapper = objectMapper;

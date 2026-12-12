@@ -85,7 +85,7 @@ public class FindTracksTool extends JazzTool {
                 + "own records, SIDEMAN where they play in someone else's band — and the ones they lead come "
                 + "first. A candidate is not "
                 + "yet something to write about: read the one you choose with EDITORIAL_CONTENT.",
-            "Buscando en el catálogo"
+            "Searching the catalog"
         );
         this.trackSearchService = trackSearchService;
         this.objectMapper = objectMapper;

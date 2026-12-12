@@ -48,7 +48,7 @@ public class JazzlogsAgent implements Agent {
     /** Fallback label for a hallucinated/unregistered tool name — see {@link #labelFor}. */
     private static final String UNKNOWN_TOOL_LABEL = "Trabajando en tu pedido";
     /** RunStarted's label — the agent's own occasion, no JazzTool to ask. */
-    private static final String RUN_STARTED_LABEL = "Pensando tu pedido";
+    private static final String RUN_STARTED_LABEL = "Thinking about your request";
 
     private final ChatContextBuilder contextBuilder;
     private final OpenAiResponsesStreamClient streamClient;
