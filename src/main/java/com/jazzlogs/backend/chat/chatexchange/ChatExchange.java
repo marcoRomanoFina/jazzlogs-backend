@@ -29,7 +29,7 @@ import lombok.NoArgsConstructor;
  * turn of the conversation, immutable once persisted (no updated_at, no
  * setters). {@code winners} records what the agent recommended in this
  * exchange, if anything; {@link ChatRecommendationMemory} separately tracks
- * everything recommended across the whole chat, to avoid repeating it.
+ * everything recommended across the whole chat, so a repeat is a choice, not an accident.
  */
 @Entity
 @Table(name = "chat_exchanges", indexes = @Index(name = "idx_chat_exchanges_chat_id_created_at", columnList = "chat_id, created_at"))

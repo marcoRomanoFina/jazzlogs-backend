@@ -147,7 +147,7 @@ class ChatContextBuilderTest {
         String developerText = textOf(input.get(0));
         assertThat(developerText).contains("SESSION SUMMARY\nUser is into late-night piano trios.");
         assertThat(developerText).contains(
-            "RECOMMENDATION HISTORY\nAlready recommended in this session, avoid repeating unless the user asks again:\n"
+            "RECOMMENDATION HISTORY\nAlready recommended in this session — avoid these whenever another track fits, and say so when one comes back:\n"
                 + "- \"Waltz for Debby\" — Bill Evans"
         );
     }

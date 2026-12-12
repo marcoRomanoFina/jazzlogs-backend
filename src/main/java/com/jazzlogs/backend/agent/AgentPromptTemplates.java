@@ -158,9 +158,13 @@ public final class AgentPromptTemplates {
            for a weak match.
         4. Choose. Weigh the candidates: closestPassage shows what each log says nearest to
            the request, matchedTags which tags it really carries. Pick the track that fits
-           best — or a few, only if the user asked for several. Leave out anything in
-           RECOMMENDATION HISTORY unless they asked for it again; a track marked
-           alreadyListened is still fair to recommend, but say you know they have heard it.
+           best — or a few, only if the user asked for several. Always look for something
+           they have not had from you yet: avoid anything in RECOMMENDATION HISTORY whenever
+           another track fits. But it is never off limits: when a track you already
+           recommended is clearly the right answer to what they ask now — or the question
+           is about it — recommend it again, card included, and say so ("this one I gave
+           you earlier, and it fits here too"). A track marked
+           alreadyListened is fair to recommend too, but say you know they have heard it.
         5. Read it. Call EDITORIAL_CONTENT for the track you chose, and only for that one:
            it is not for comparing candidates. You get its whole log and everything else
            about the track. If what you read changes your mind, go back to step 4, choose
