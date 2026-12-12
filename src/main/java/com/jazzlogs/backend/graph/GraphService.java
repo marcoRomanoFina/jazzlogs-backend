@@ -869,6 +869,48 @@ public class GraphService {
                 )));
     }
 
+    /**
+     * Who recorded with {@code artistId}: every artist credited on at least one
+     * of the same tracks, those with the most tracks together first. For each,
+     * the shared tracks with their own credit, and how many other tracks they
+     * play on — where to follow them next.
+     *
+     * @param limit at most this many collaborators
+     * @return the collaborators; empty if the artist has none or does not exist
+     */
+    @SuppressWarnings("unchecked")
+    public List<ArtistCollaborator> findCollaborators(UUID artistId, int limit) {
+        return read("find collaborators of artist=" + artistId, () ->
+            neo4jClient.query("""
+                    MATCH (a:Artist {id: $artistId})-[:PERFORMED_ON]->(t:Track)<-[p:PERFORMED_ON]-(b:Artist)
+                    WHERE b <> a
+                    WITH a, b, collect({trackId: t.id, trackName: t.name, role: p.role, instruments: p.instruments}) AS shared
+                    RETURN b.id AS artistId, b.name AS artistName, shared,
+                           COUNT { (b)-[:PERFORMED_ON]->(other:Track) WHERE NOT (a)-[:PERFORMED_ON]->(other) } AS otherTracks
+                    ORDER BY size(shared) DESC, artistName ASC
+                    LIMIT $limit
+                    """)
+                .bind(artistId.toString()).to("artistId")
+                .bind(limit).to("limit")
+                .fetch()
+                .all()
+                .stream()
+                .map(row -> new ArtistCollaborator(
+                    UUID.fromString((String) row.get("artistId")),
+                    (String) row.get("artistName"),
+                    ((List<Map<String, Object>>) row.get("shared")).stream()
+                        .map(track -> new ArtistCollaborator.SharedTrack(
+                            UUID.fromString((String) track.get("trackId")),
+                            (String) track.get("trackName"),
+                            (String) track.get("role"),
+                            track.get("instruments") == null ? List.of() : (List<String>) track.get("instruments")
+                        ))
+                        .toList(),
+                    ((Number) row.get("otherTracks")).intValue()
+                ))
+                .toList());
+    }
+
     /** One {@link #findTracksByTags} row; keeps only the dimensions that matched something. */
     private static TaggedTrack toTaggedTrack(Map<String, Object> row) {
         Map<VocabularyDimension, List<String>> matchedTags = new EnumMap<>(VocabularyDimension.class);

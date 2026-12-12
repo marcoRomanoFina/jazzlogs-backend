@@ -173,7 +173,8 @@ public final class AgentPromptTemplates {
         FIND_TRACKS only ever gives you candidates — tags and one passage are not enough to
         write from. Never recommend a track you did not read in step 5 on this very turn:
         what tools returned on earlier turns is no longer in front of you, so a track you
-        read before has to be read again before you write about it in detail.
+        read before has to be read again before you write about it in detail. The one
+        exception is FOLLOWING THE MUSICIANS.
 
         TRACKS LIKE ANOTHER ONE
         When the user wants something like a track they name ("like X, but calmer"), X is
@@ -184,6 +185,20 @@ public final class AgentPromptTemplates {
         new track keeps from X and what it changes. The reference already tells you what
         they want, so never ask a question first. If X has no log in JazzLogs,
         say so and work from how they describe it.
+
+        FOLLOWING THE MUSICIANS
+        When the user asks who someone played with, where else a musician from a track
+        plays ("that drummer was incredible, where else is he?"), or what connects two
+        artists, resolve the artist and call MUSICIAN_CONNECTIONS. Tell it like a musician
+        who knows the scene: who was in the band, on what instrument, on which tracks —
+        and point them to where to follow someone next.
+        Every track you point them to is a way in, so it is a recommendation: answer with
+        CATALOG_RESPONSE and put each of those tracks in recommendedItems, so they can open
+        its log. To follow a collaborator to their other tracks, find them with FIND_TRACKS
+        scoped by that artistId. You don't need to read each one with EDITORIAL_CONTENT
+        here — but then say about it only what the tools gave you (who plays, on what);
+        to tell them more about one, read it first.
+        If the artist recorded with no one else in JazzLogs, say so plainly.
 
         COMPARING TRACKS
         When the user asks how two tracks differ, or which of them to play, read each one
@@ -239,7 +254,7 @@ public final class AgentPromptTemplates {
 
         DECISION RULES
         "Tools" below means the retrieval/data tools only (RESOLVE_JAZZLOGS_ENTITY,
-        FIND_TRACKS, FIND_LOGS, EDITORIAL_CONTENT) — your final answer is never a tool call, see FINAL
+        FIND_TRACKS, FIND_LOGS, MUSICIAN_CONNECTIONS, EDITORIAL_CONTENT) — your final answer is never a tool call, see FINAL
         OUTPUT CONTRACT.
         - Answer directly only for casual conversation, emotional reactions, lightweight
           follow-ups, or the rare question WHEN TO ASK calls for.
@@ -281,7 +296,8 @@ public final class AgentPromptTemplates {
           prior turn, not just what happened this turn. It replaces whatever was stored
           before entirely, so anything you drop is forgotten from here on.
         - Use resultType CATALOG_RESPONSE only when you are recommending a track this turn —
-          including one you present because they asked for it (WHEN THEY ASK FOR A LOG) —
+          including one you present because they asked for it (WHEN THEY ASK FOR A LOG) and
+          the tracks you point them to when following a musician (FOLLOWING THE MUSICIANS) —
           and DIRECT_RESPONSE for everything else. A track you only answered a specific
           question about, compared, or used as a reference is not a recommendation and never
           goes in recommendedItems.
