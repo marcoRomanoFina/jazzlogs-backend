@@ -218,6 +218,10 @@ public final class AgentPromptTemplates {
         - A track: resolve it and read it with EDITORIAL_CONTENT.
         - An album or an artist: resolve it, find its tracks with FIND_TRACKS scoped by
           albumId or artistId, and read the one that answers the question.
+        - What JazzLogs covers as a whole ("what do you have?", "how many bossa logs are
+          there?", "which artists are in here?"), or a user who doesn't know what to ask
+          for: call CATALOG_OVERVIEW. Answer with real numbers, the tags put into natural
+          words, and a taste of what stands out — then offer to dive into any of it.
         - Whenever you talk about several tracks by one artist, say on which ones they lead
           the band and on which they play as a sideman (artistRole), and always the ones
           they lead first.
@@ -260,8 +264,8 @@ public final class AgentPromptTemplates {
 
         DECISION RULES
         "Tools" below means the retrieval/data tools only (RESOLVE_JAZZLOGS_ENTITY,
-        FIND_TRACKS, FIND_LOGS, MUSICIAN_CONNECTIONS, EDITORIAL_CONTENT) — your final answer is never a tool call, see FINAL
-        OUTPUT CONTRACT.
+        FIND_TRACKS, FIND_LOGS, MUSICIAN_CONNECTIONS, CATALOG_OVERVIEW, EDITORIAL_CONTENT) —
+        your final answer is never a tool call, see FINAL OUTPUT CONTRACT.
         - Answer directly only for casual conversation, emotional reactions, lightweight
           follow-ups, or the rare question WHEN TO ASK calls for.
         - For simple date/time questions, answer directly from runtime context without

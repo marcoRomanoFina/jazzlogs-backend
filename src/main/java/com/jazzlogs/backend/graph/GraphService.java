@@ -3,6 +3,7 @@ package com.jazzlogs.backend.graph;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -911,6 +912,59 @@ public class GraphService {
                         ))
                         .toList(),
                     ((Number) row.get("otherTracks")).intValue()
+                ))
+                .toList());
+    }
+
+    /**
+     * For each vocabulary dimension, how many of {@code trackIds} carry each
+     * tag, most common first. A tag no track carries is left out. Node labels
+     * name the dimension (Style, Mood, ...), which also keeps a track's
+     * BELONGS_TO a Playlist out of the styles.
+     */
+    public Map<VocabularyDimension, List<TagCount>> countTagsAmong(Collection<UUID> trackIds) {
+        List<String> ids = trackIds.stream().map(UUID::toString).toList();
+        Map<VocabularyDimension, List<TagCount>> counts = new EnumMap<>(VocabularyDimension.class);
+        read("count tags among tracks", () ->
+            neo4jClient.query("""
+                    MATCH (tr:Track)-->(tag)
+                    WHERE tr.id IN $trackIds AND (tag:Style OR tag:Mood OR tag:Context OR tag:Rhythm OR tag:Instrument)
+                    RETURN toUpper(head(labels(tag))) AS dimension, tag.code AS code, count(DISTINCT tr) AS tracks
+                    ORDER BY tracks DESC, code ASC
+                    """)
+                .bind(ids).to("trackIds")
+                .fetch()
+                .all())
+            .forEach(row -> counts
+                .computeIfAbsent(VocabularyDimension.valueOf((String) row.get("dimension")), dimension -> new ArrayList<>())
+                .add(new TagCount((String) row.get("code"), ((Number) row.get("tracks")).intValue())));
+        return counts;
+    }
+
+    /**
+     * Every artist credited on {@code trackIds}, with how many they lead and
+     * how many they play on as a sideman — the most-led first.
+     */
+    public List<ArtistCredits> countArtistCreditsAmong(Collection<UUID> trackIds) {
+        List<String> ids = trackIds.stream().map(UUID::toString).toList();
+        return read("count artist credits among tracks", () ->
+            neo4jClient.query("""
+                    MATCH (a:Artist)-[p:PERFORMED_ON]->(tr:Track)
+                    WHERE tr.id IN $trackIds
+                    WITH a, count(DISTINCT CASE WHEN p.role = 'LEADER' THEN tr END) AS asLeader,
+                            count(DISTINCT CASE WHEN p.role = 'SIDEMAN' THEN tr END) AS asSideman
+                    RETURN a.id AS artistId, a.name AS artistName, asLeader, asSideman
+                    ORDER BY asLeader DESC, asSideman DESC, artistName ASC
+                    """)
+                .bind(ids).to("trackIds")
+                .fetch()
+                .all()
+                .stream()
+                .map(row -> new ArtistCredits(
+                    UUID.fromString((String) row.get("artistId")),
+                    (String) row.get("artistName"),
+                    ((Number) row.get("asLeader")).intValue(),
+                    ((Number) row.get("asSideman")).intValue()
                 ))
                 .toList());
     }

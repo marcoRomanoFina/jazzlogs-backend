@@ -129,6 +129,10 @@ public interface TrackEditorialRepository extends LikeableRepository<TrackEditor
         """)
     List<EditorialTrackSummaryRow> findHighestLogNumbers(Pageable pageable);
 
+    /** The track of every log — what the catalog is, for counting it. */
+    @Query("SELECT te.track.id FROM TrackEditorial te")
+    List<UUID> findAllTrackIds();
+
     boolean existsByLogNumber(int logNumber);
 
     /** The editorials numbered {@code from} to {@code to}, both included, in log-number order. */
