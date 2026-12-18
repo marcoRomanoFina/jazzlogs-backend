@@ -1,6 +1,7 @@
 package com.jazzlogs.backend.tracksearch;
 
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -73,6 +74,9 @@ public class TrackSearchService {
      */
     static final int INDEX_SHORTLIST = 100;
 
+    /** The role a track.s own leader is credited with on {@code PERFORMED_ON}. */
+    private static final String LEADER = "LEADER";
+
     private final GraphService graphService;
     private final EditorialBlockRepository editorialBlockRepository;
     private final TrackRepository trackRepository;
@@ -89,7 +93,8 @@ public class TrackSearchService {
         if (criteria.isEmpty()) {
             throw new IllegalArgumentException("Nothing to search by: give tags, levels, an album or artist, or a phrase to look for");
         }
-        return describe(rank(criteria), userId);
+        List<TrackCandidate> candidates = describe(rank(criteria), userId);
+        return criteria.artistId() == null ? candidates : withArtistRoles(candidates, criteria.artistId());
     }
 
     // --- ranking: which tracks, in what order, and why ---
@@ -121,7 +126,9 @@ public class TrackSearchService {
                 return List.of();
             }
         }
-        return graphService.findTracksByTags(criteria.tagCodes(), criteria.albumId(), criteria.artistId(), atTheLevels, POOL_SIZE);
+        return graphService.findTracksByTags(
+            criteria.tagCodes(), criteria.albumId(), criteria.artistId(), nameOf(criteria.artistRole()), atTheLevels, POOL_SIZE
+        );
     }
 
     private static String nameOf(Enum<?> value) {
@@ -177,10 +184,36 @@ public class TrackSearchService {
             card.getName(),
             card.getArtistFullName(),
             card.getAlbumName(),
+            new TrackCandidate.Profile(
+                card.getVocalProfile(), card.getEnergy(), card.getAccessibility(),
+                card.getMoodIntensity(), card.getTempoFeel(), card.getCompositionType()
+            ),
             track.matchedTags(),
             track.closestPassage(),
-            alreadyListened
+            alreadyListened,
+            null
         );
+    }
+
+    /**
+     * For a search scoped to an artist: says how they are credited on each
+     * track, and puts the tracks they lead first — their own records before
+     * the ones they play on. The ranking is kept within each group.
+     */
+    private List<TrackCandidate> withArtistRoles(List<TrackCandidate> candidates, UUID artistId) {
+        if (candidates.isEmpty()) {
+            return candidates;
+        }
+        Map<UUID, String> roles = graphService.findArtistRolesOnTracks(
+            artistId, candidates.stream().map(TrackCandidate::entityId).toList()
+        );
+        return candidates.stream()
+            .map(c -> new TrackCandidate(
+                c.entityId(), c.entityName(), c.artistFullName(), c.album(), c.profile(),
+                c.matchedTags(), c.closestPassage(), c.alreadyListened(), roles.get(c.entityId())
+            ))
+            .sorted(Comparator.comparing(c -> !LEADER.equals(c.artistRole())))
+            .toList();
     }
 
     /** A track's place in the result and the evidence for it, before it is looked up for display. */

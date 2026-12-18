@@ -167,7 +167,7 @@ public class ChatContextBuilder {
         return "SESSION SUMMARY\n" + summary;
     }
 
-    /** Renders prior recommendations to avoid repeating, or a placeholder when there's none. */
+    /** Renders prior recommendations, so a new one can be preferred and a repeat named as one; a placeholder when there are none. */
     private String buildRecommendationHistorySection(Optional<ChatRecommendationMemory> memory) {
         List<WinnerReference> history = memory.map(ChatRecommendationMemory::getWinnersHistory).orElse(List.of());
 
@@ -176,7 +176,7 @@ public class ChatContextBuilder {
         }
 
         String lines = history.stream().map(this::formatWinnerLine).collect(Collectors.joining("\n"));
-        return "RECOMMENDATION HISTORY\nAlready recommended in this session, avoid repeating unless the user asks again:\n" + lines;
+        return "RECOMMENDATION HISTORY\nAlready recommended in this session — avoid these whenever another track fits, and say so when one comes back:\n" + lines;
     }
 
     /** One "- name" or "- name — artist" line; omits the artist separator when there isn't one. */

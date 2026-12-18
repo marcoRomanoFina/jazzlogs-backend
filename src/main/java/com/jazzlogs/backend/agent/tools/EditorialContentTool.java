@@ -52,7 +52,7 @@ public class EditorialContentTool extends JazzTool {
                 + "editorial content. Do not use it to choose among FIND_TRACKS candidates: their "
                 + "closestPassage and matchedTags are what that choice is made on. Only a track id is "
                 + "valid here: an album or artist id is rejected.",
-            "Leyendo la editorial"
+            "Reading the log"
         );
         this.trackLogReader = trackLogReader;
         this.objectMapper = objectMapper;

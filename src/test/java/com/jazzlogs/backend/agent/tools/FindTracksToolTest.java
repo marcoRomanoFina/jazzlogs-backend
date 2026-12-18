@@ -27,8 +27,10 @@ import com.jazzlogs.backend.agent.ToolExecutionResult;
 import com.jazzlogs.backend.album.Level;
 import com.jazzlogs.backend.editorial.BlockContentCategory;
 import com.jazzlogs.backend.graph.VocabularyDimension;
+import com.jazzlogs.backend.track.PerformanceRole;
 import com.jazzlogs.backend.tracksearch.TrackCandidate;
 import com.jazzlogs.backend.tracksearch.TrackCandidate.Passage;
+import com.jazzlogs.backend.tracksearch.TrackCandidate.Profile;
 import com.jazzlogs.backend.tracksearch.TrackSearchCriteria;
 import com.jazzlogs.backend.tracksearch.TrackSearchService;
 import com.jazzlogs.backend.vocabulary.InstrumentVocabulary;
@@ -77,6 +79,37 @@ class FindTracksToolTest {
     }
 
     @Test
+    void artistRole_isPassedAlongWithTheArtist() {
+        UUID artistId = UUID.randomUUID();
+        when(trackSearchService.search(any(), any())).thenReturn(List.of());
+
+        tool.execute(callWith("{\"artistId\":\"" + artistId + "\",\"artistRole\":\"LEADER\"}"), USER_ID);
+
+        ArgumentCaptor<TrackSearchCriteria> criteria = ArgumentCaptor.forClass(TrackSearchCriteria.class);
+        verify(trackSearchService).search(criteria.capture(), org.mockito.ArgumentMatchers.eq(USER_ID));
+        assertThat(criteria.getValue().artistId()).isEqualTo(artistId);
+        assertThat(criteria.getValue().artistRole()).isEqualTo(PerformanceRole.LEADER);
+    }
+
+    @Test
+    void artistRoleWithoutAnArtist_throws() {
+        ToolCallRequest call = callWith("{\"artistRole\":\"LEADER\",\"lookingFor\":\"something\"}");
+
+        assertThatThrownBy(() -> tool.execute(call, USER_ID))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("needs an artistId");
+    }
+
+    @Test
+    void artistRoleOtherThanLeaderOrSideman_throws() {
+        ToolCallRequest call = callWith("{\"artistId\":\"" + UUID.randomUUID() + "\",\"artistRole\":\"COMPOSER\"}");
+
+        assertThatThrownBy(() -> tool.execute(call, USER_ID))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("LEADER or SIDEMAN");
+    }
+
+    @Test
     void codeOutsideTheVocabulary_throws() {
         ToolCallRequest call = callWith("{\"moods\":[\"NOT_A_REAL_MOOD\"]}");
 
@@ -104,9 +137,11 @@ class FindTracksToolTest {
         UUID trackId = UUID.randomUUID();
         when(trackSearchService.search(any(), any())).thenReturn(List.of(new TrackCandidate(
             trackId, "Blue in Green", "Miles Davis", "Kind of Blue",
+            new Profile("INSTRUMENTAL", "LOW", "HIGH", "HIGH", "BALLAD", "ORIGINAL"),
             Map.of(VocabularyDimension.MOOD, List.of("RELAXED")),
             new Passage(BlockContentCategory.MOOD_AND_ATMOSPHERE, "It barely moves.", 0.71),
-            true
+            true,
+            "LEADER"
         )));
 
         ToolExecutionResult result = tool.execute(callWith("{\"lookingFor\":\"late and quiet\"}"), USER_ID);
@@ -119,10 +154,13 @@ class FindTracksToolTest {
         assertThat(candidate.get("entityName").asText()).isEqualTo("Blue in Green");
         assertThat(candidate.get("artistFullName").asText()).isEqualTo("Miles Davis");
         assertThat(candidate.get("album").asText()).isEqualTo("Kind of Blue");
+        assertThat(candidate.get("profile").get("accessibility").asText()).isEqualTo("HIGH");
+        assertThat(candidate.get("profile").get("tempoFeel").asText()).isEqualTo("BALLAD");
         assertThat(candidate.get("matchedTags").get("MOOD").get(0).asText()).isEqualTo("RELAXED");
         assertThat(candidate.get("closestPassage").get("text").asText()).isEqualTo("It barely moves.");
         assertThat(candidate.get("closestPassage").get("similarity").asDouble()).isEqualTo(0.71);
         assertThat(candidate.get("alreadyListened").asBoolean()).isTrue();
+        assertThat(candidate.get("artistRole").asText()).isEqualTo("LEADER");
     }
 
     @Test

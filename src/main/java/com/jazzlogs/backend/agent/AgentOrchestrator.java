@@ -87,7 +87,7 @@ public class AgentOrchestrator {
     void handleFailure(EventSink sink, SseEmitter emitter, Chat chat, Exception e) {
         log.error("Agent exchange failed for chat {}: {}", chat.getId(), e.getMessage(), e);
         try {
-            sink.emit(new AgentEvent.AgentError("No pude terminar de pensar la respuesta, probá de nuevo."));
+            sink.emit(new AgentEvent.AgentError("I couldn't finish putting the answer together. Please try again."));
             emitter.complete();
         } catch (IOException io) {
             emitter.completeWithError(io);

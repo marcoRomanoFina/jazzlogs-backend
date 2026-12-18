@@ -13,6 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 import com.jazzlogs.backend.agent.ToolCallRequest;
 import com.jazzlogs.backend.agent.ToolExecutionResult;
 import com.jazzlogs.backend.album.Level;
+import com.jazzlogs.backend.track.PerformanceRole;
 import com.jazzlogs.backend.tracksearch.TrackCandidate;
 import com.jazzlogs.backend.tracksearch.TrackSearchCriteria;
 import com.jazzlogs.backend.tracksearch.TrackSearchService;
@@ -56,7 +57,13 @@ public class FindTracksTool extends JazzTool {
             Map.entry("accessibility", level("How easy the track is to get into: HIGH for a newcomer, LOW for demanding listening.")),
             Map.entry("moodIntensity", level("How strongly the track's mood comes across.")),
             Map.entry("albumId", Map.of("type", "string", "description", "Only tracks on this album.")),
-            Map.entry("artistId", Map.of("type", "string", "description", "Only tracks this artist plays on, as leader or sideman."))
+            Map.entry("artistId", Map.of("type", "string", "description", "Only tracks this artist plays on, as leader or sideman.")),
+            Map.entry("artistRole", Map.of(
+                "type", "string",
+                "enum", List.of(PerformanceRole.LEADER.name(), PerformanceRole.SIDEMAN.name()),
+                "description", "Only with artistId: only the tracks where that artist leads the band (LEADER) or "
+                    + "plays in someone else's (SIDEMAN). Set it only when the user asks for one or the other."
+            ))
         ),
         "required", List.of()
     );
@@ -70,7 +77,8 @@ public class FindTracksTool extends JazzTool {
             "Find tracks to recommend. Say what you are after in any combination of: lookingFor (a "
                 + "description of the music), vocabulary tags (styles, moods, contexts, rhythms, "
                 + "instruments), levels (energy, accessibility, moodIntensity), and a scope (albumId "
-                + "and/or artistId, from RESOLVE_JAZZLOGS_ENTITY) — at least one of them. Tags, levels and "
+                + "and/or artistId, from RESOLVE_JAZZLOGS_ENTITY, plus artistRole to keep only the tracks "
+                + "where that artist leads or only those where they are a sideman) — at least one of them. Tags, levels and "
                 + "scope decide which tracks are eligible: a track carrying any one of the style, mood, "
                 + "context or rhythm tags qualifies, and matchedTags shows which it actually carries. "
                 + "instruments is strict — a track must feature every instrument you list — so list one "
@@ -80,10 +88,13 @@ public class FindTracksTool extends JazzTool {
                 + "the hour, that is what tags and lookingFor are for. "
                 + "lookingFor decides the order, and each candidate then comes with closestPassage, the "
                 + "part of its log nearest to what you described. Returns a handful of candidates, best "
-                + "first, each with its entityId, entityName, artist, album and whether the user has "
-                + "already listened to it. A candidate is not "
+                + "first, each with its entityId, entityName, artist, album, its profile (vocal "
+                + "profile, energy, accessibility, mood intensity, tempo feel, composition type) and "
+                + "whether the user has already listened to it. With an artistId, each also comes with artistRole — LEADER on their "
+                + "own records, SIDEMAN where they play in someone else's band — and the ones they lead come "
+                + "first. A candidate is not "
                 + "yet something to write about: read the one you choose with EDITORIAL_CONTENT.",
-            "Buscando en el catálogo"
+            "Searching the catalog"
         );
         this.trackSearchService = trackSearchService;
         this.objectMapper = objectMapper;
@@ -109,6 +120,7 @@ public class FindTracksTool extends JazzTool {
             parseOptionalLevel(args.moodIntensity(), "moodIntensity"),
             parseOptionalId(args.albumId(), "albumId"),
             parseOptionalId(args.artistId(), "artistId"),
+            parseOptionalRole(args.artistRole()),
             args.lookingFor()
         );
 
@@ -136,6 +148,18 @@ public class FindTracksTool extends JazzTool {
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(kind + " is not a valid id: " + raw);
         }
+    }
+
+    /** A role is optional — missing means "either" — but one that is given must be LEADER or SIDEMAN. */
+    private static PerformanceRole parseOptionalRole(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        PerformanceRole role = parseEnumValue(raw, PerformanceRole.class, "artistRole");
+        if (role != PerformanceRole.LEADER && role != PerformanceRole.SIDEMAN) {
+            throw new IllegalArgumentException("artistRole must be LEADER or SIDEMAN, got " + raw);
+        }
+        return role;
     }
 
     /** A level is optional — missing means "any" — but one that is given must be a real {@link Level}. */
@@ -184,7 +208,8 @@ public class FindTracksTool extends JazzTool {
         String accessibility,
         String moodIntensity,
         String albumId,
-        String artistId
+        String artistId,
+        String artistRole
     ) {
     }
 

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.jazzlogs.backend.chat.CatalogItemType;
+import com.jazzlogs.backend.chat.chat.ChatRepository;
 import com.jazzlogs.backend.syncfailure.SyncFailure;
 import com.jazzlogs.backend.syncfailure.SyncFailureEntityType;
 import com.jazzlogs.backend.syncfailure.SyncFailureRepository;
@@ -31,6 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 public class ChatRecommendationMemoryService {
 
     private final ChatRecommendationMemoryRepository chatRecommendationMemoryRepository;
+    private final ChatRepository chatRepository;
     private final SyncFailureRepository syncFailureRepository;
 
     /**
@@ -62,6 +64,8 @@ public class ChatRecommendationMemoryService {
      * creates) the chat's memory row, appends {@code winners} to its capped
      * history, and updates the session summary — either can be skipped
      * independently when there's nothing new to record for it.
+     * A chat deleted in the meantime is skipped, not an error: its memory
+     * would only be deleted again, and a failure here would be retried for nothing.
      *
      * @param chatId               the chat whose memory to update
      * @param winners              this turn's recommended items; skipped if null/empty
@@ -69,6 +73,10 @@ public class ChatRecommendationMemoryService {
      */
     @Transactional
     public void recordMemoryUpdate(UUID chatId, List<WinnerReference> winners, String updatedSessionSummary) {
+        if (!chatRepository.existsById(chatId)) {
+            log.info("Chat {} was deleted before its memory update; skipping it", chatId);
+            return;
+        }
         ChatRecommendationMemory memory = chatRecommendationMemoryRepository.findByChatId(chatId)
             .orElseGet(() -> new ChatRecommendationMemory(chatId));
 

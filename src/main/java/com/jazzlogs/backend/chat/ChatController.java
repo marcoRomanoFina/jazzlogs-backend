@@ -8,8 +8,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,7 +35,7 @@ import lombok.AllArgsConstructor;
 
 
 /**
- * REST endpoints for chat CRUD — creation, listing, history and sending messages.
+ * REST endpoints for chat CRUD — creation, listing, history, sending messages and deletion.
  */
 @RestController
 @RequestMapping("/chats")
@@ -133,6 +135,19 @@ public class ChatController {
         Chat chat = chatService.getOwnedChat(chatId, user.getId());
         messageLimitService.reserve(user);
         return agentOrchestrator.runExchange(chat, request.userMessage(), request.timezone());
+    }
+
+    /**
+     * Deletes one of the user's chats permanently, with all its messages.
+     *
+     * @param chatId the chat to delete
+     * @param jwt    the authenticated user's token — must own {@code chatId}
+     * @return 204 on success; 404 if there is no such chat or it isn't the user's
+     */
+    @DeleteMapping("/{chatId}")
+    public ResponseEntity<Void> deleteChat(@PathVariable UUID chatId, @AuthenticationPrincipal Jwt jwt) {
+        chatService.deleteChat(chatId, currentUserId(jwt));
+        return ResponseEntity.noContent().build();
     }
 
     /** Resolves the internal domain user id (users.id), not the raw Supabase

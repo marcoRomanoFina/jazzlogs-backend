@@ -38,6 +38,7 @@ import com.jazzlogs.backend.graph.GraphService;
 import com.jazzlogs.backend.graph.TaggedTrack;
 import com.jazzlogs.backend.graph.VocabularyDimension;
 import com.jazzlogs.backend.listen.ListenService;
+import com.jazzlogs.backend.track.PerformanceRole;
 import com.jazzlogs.backend.track.Track;
 import com.jazzlogs.backend.track.TrackRepository;
 import com.jazzlogs.backend.user.User;
@@ -98,7 +99,7 @@ class TrackSearchServiceTest {
 
     @Test
     void nothingToSearchBy_isRejected() {
-        TrackSearchCriteria empty = new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, null, "   ");
+        TrackSearchCriteria empty = new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, null, null, "   ");
 
         assertThatThrownBy(() -> trackSearchService.search(empty, userId)).isInstanceOf(IllegalArgumentException.class);
     }
@@ -108,7 +109,7 @@ class TrackSearchServiceTest {
         Track first = persistTrackWithLog("Tagged First", "plain");
         Track second = persistTrackWithLog("Tagged Second", "plain");
         Map<VocabularyDimension, List<String>> relaxed = Map.of(VocabularyDimension.MOOD, List.of("RELAXED"));
-        when(graphService.findTracksByTags(any(), eq(null), eq(null), eq(null), anyInt()))
+        when(graphService.findTracksByTags(any(), eq(null), eq(null), any(), eq(null), anyInt()))
             .thenReturn(List.of(new TaggedTrack(first.getId(), relaxed), new TaggedTrack(second.getId(), relaxed)));
 
         List<TrackCandidate> result = trackSearchService.search(moods(null, MoodVocabulary.RELAXED), userId);
@@ -128,7 +129,7 @@ class TrackSearchServiceTest {
         Track outsideThePool = persistTrackWithLog("Untagged Nocturne", "a nocturne");
         Map<VocabularyDimension, List<String>> relaxed = Map.of(VocabularyDimension.MOOD, List.of("RELAXED"));
         // The graph puts the plain one first; meaning should overturn that.
-        when(graphService.findTracksByTags(any(), eq(null), eq(null), eq(null), anyInt()))
+        when(graphService.findTracksByTags(any(), eq(null), eq(null), any(), eq(null), anyInt()))
             .thenReturn(List.of(new TaggedTrack(plain.getId(), relaxed), new TaggedTrack(nocturne.getId(), relaxed)));
 
         List<TrackCandidate> result = trackSearchService.search(moods(PHRASE, MoodVocabulary.RELAXED), userId);
@@ -151,7 +152,7 @@ class TrackSearchServiceTest {
         assertThat(result.get(0).entityId()).isEqualTo(nocturne.getId());
         assertThat(result.get(0).matchedTags()).isEmpty();
         assertThat(result).hasSizeLessThanOrEqualTo(TrackSearchService.MAX_CANDIDATES);
-        verify(graphService, never()).findTracksByTags(any(), any(), any(), any(), anyInt());
+        verify(graphService, never()).findTracksByTags(any(), any(), any(), any(), any(), anyInt());
     }
 
     @Test
@@ -180,7 +181,7 @@ class TrackSearchServiceTest {
                 new BlockRequest(EditorialBlockType.PARA, null, "plain", BlockContentCategory.CONTEXT)
             )
         ));
-        when(graphService.findTracksByTags(any(), eq(null), eq(null), eq(null), anyInt()))
+        when(graphService.findTracksByTags(any(), eq(null), eq(null), any(), eq(null), anyInt()))
             .thenReturn(List.of(new TaggedTrack(track.getId(), Map.of())));
 
         List<TrackCandidate> result = trackSearchService.search(moods(PHRASE, MoodVocabulary.RELAXED), userId);
@@ -194,14 +195,70 @@ class TrackSearchServiceTest {
     void scopeOnly_returnsTheScopesTracks() {
         Track track = persistTrackWithLog("Scoped Track", "plain");
         UUID albumId = track.getAlbum().getId();
-        when(graphService.findTracksByTags(any(), eq(albumId), eq(null), eq(null), anyInt()))
+        when(graphService.findTracksByTags(any(), eq(albumId), eq(null), any(), eq(null), anyInt()))
             .thenReturn(List.of(new TaggedTrack(track.getId(), Map.of())));
 
         List<TrackCandidate> result = trackSearchService.search(
-            new TrackSearchCriteria(null, null, null, null, null, null, null, null, albumId, null, null), userId
+            new TrackSearchCriteria(null, null, null, null, null, null, null, null, albumId, null, null, null), userId
         );
 
         assertThat(result).extracting(TrackCandidate::entityName).containsExactly("Scoped Track");
+    }
+
+    @Test
+    void artistScope_saysTheirRoleOnEachTrack_andPutsTheTracksTheyLeadFirst() {
+        Track sideman = persistTrackWithLog("As Sideman", "plain");
+        Track leader = persistTrackWithLog("As Leader", "plain");
+        UUID artistId = UUID.randomUUID();
+        when(graphService.findTracksByTags(any(), eq(null), eq(artistId), any(), eq(null), anyInt()))
+            .thenReturn(List.of(new TaggedTrack(sideman.getId(), Map.of()), new TaggedTrack(leader.getId(), Map.of())));
+        when(graphService.findArtistRolesOnTracks(eq(artistId), anyList()))
+            .thenReturn(Map.of(sideman.getId(), "SIDEMAN", leader.getId(), "LEADER"));
+
+        List<TrackCandidate> result = trackSearchService.search(
+            new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, artistId, null, null), userId
+        );
+
+        assertThat(result).extracting(TrackCandidate::entityName).containsExactly("As Leader", "As Sideman");
+        assertThat(result).extracting(TrackCandidate::artistRole).containsExactly("LEADER", "SIDEMAN");
+    }
+
+    @Test
+    void artistRole_isAskedOfTheGraph_soItFiltersBeforeTheCut() {
+        Track leader = persistTrackWithLog("Only As Leader", "plain");
+        UUID artistId = UUID.randomUUID();
+        when(graphService.findTracksByTags(any(), eq(null), eq(artistId), eq("LEADER"), eq(null), anyInt()))
+            .thenReturn(List.of(new TaggedTrack(leader.getId(), Map.of())));
+        when(graphService.findArtistRolesOnTracks(eq(artistId), anyList())).thenReturn(Map.of(leader.getId(), "LEADER"));
+
+        List<TrackCandidate> result = trackSearchService.search(
+            new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, artistId, PerformanceRole.LEADER, null),
+            userId
+        );
+
+        assertThat(result).extracting(TrackCandidate::entityName).containsExactly("Only As Leader");
+    }
+
+    @Test
+    void artistRoleWithoutAnArtist_isRejected() {
+        assertThatThrownBy(() -> new TrackSearchCriteria(
+            null, null, null, null, null, null, null, null, null, null, PerformanceRole.LEADER, "something"
+        )).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void noArtistScope_leavesTheRoleOut() {
+        Track track = persistTrackWithLog("Unscoped", "plain");
+        UUID albumId = track.getAlbum().getId();
+        when(graphService.findTracksByTags(any(), eq(albumId), eq(null), any(), eq(null), anyInt()))
+            .thenReturn(List.of(new TaggedTrack(track.getId(), Map.of())));
+
+        List<TrackCandidate> result = trackSearchService.search(
+            new TrackSearchCriteria(null, null, null, null, null, null, null, null, albumId, null, null, null), userId
+        );
+
+        assertThat(result.get(0).artistRole()).isNull();
+        verify(graphService, never()).findArtistRolesOnTracks(any(), any());
     }
 
     @Test
@@ -209,16 +266,16 @@ class TrackSearchServiceTest {
     void levels_restrictWhatTheGraphMayReturn() {
         Track quiet = persistTrackWithLog("Low Energy", "plain", Level.LOW);
         Track loud = persistTrackWithLog("High Energy", "plain", Level.HIGH);
-        when(graphService.findTracksByTags(any(), eq(null), eq(null), any(), anyInt()))
+        when(graphService.findTracksByTags(any(), eq(null), eq(null), any(), any(), anyInt()))
             .thenReturn(List.of(new TaggedTrack(quiet.getId(), Map.of())));
 
         List<TrackCandidate> result = trackSearchService.search(
-            new TrackSearchCriteria(null, null, null, null, null, Level.LOW, null, null, null, null, null), userId
+            new TrackSearchCriteria(null, null, null, null, null, Level.LOW, null, null, null, null, null, null), userId
         );
 
         assertThat(result).extracting(TrackCandidate::entityName).containsExactly("Low Energy");
         ArgumentCaptor<Collection<UUID>> onlyAmong = ArgumentCaptor.forClass(Collection.class);
-        verify(graphService).findTracksByTags(any(), eq(null), eq(null), onlyAmong.capture(), anyInt());
+        verify(graphService).findTracksByTags(any(), eq(null), eq(null), any(), onlyAmong.capture(), anyInt());
         assertThat(onlyAmong.getValue()).contains(quiet.getId()).doesNotContain(loud.getId());
     }
 
@@ -227,7 +284,7 @@ class TrackSearchServiceTest {
         Track heard = persistTrackWithLog("Already Heard", "plain");
         Track fresh = persistTrackWithLog("Never Heard", "plain");
         listenService.markTrackListened(userId, heard.getId());
-        when(graphService.findTracksByTags(any(), eq(null), eq(null), eq(null), anyInt()))
+        when(graphService.findTracksByTags(any(), eq(null), eq(null), any(), eq(null), anyInt()))
             .thenReturn(List.of(new TaggedTrack(heard.getId(), Map.of()), new TaggedTrack(fresh.getId(), Map.of())));
 
         List<TrackCandidate> result = trackSearchService.search(moods(null, MoodVocabulary.RELAXED), userId);
@@ -238,7 +295,7 @@ class TrackSearchServiceTest {
     @Test
     void aTrackTheGraphKnowsButTheCatalogDoesNot_isLeftOut() {
         Track real = persistTrackWithLog("Still Here", "plain");
-        when(graphService.findTracksByTags(any(), eq(null), eq(null), eq(null), anyInt()))
+        when(graphService.findTracksByTags(any(), eq(null), eq(null), any(), eq(null), anyInt()))
             .thenReturn(List.of(new TaggedTrack(UUID.randomUUID(), Map.of()), new TaggedTrack(real.getId(), Map.of())));
 
         List<TrackCandidate> result = trackSearchService.search(moods(null, MoodVocabulary.RELAXED), userId);
@@ -247,7 +304,7 @@ class TrackSearchServiceTest {
     }
 
     private static TrackSearchCriteria moods(String lookingFor, MoodVocabulary... moods) {
-        return new TrackSearchCriteria(null, List.of(moods), null, null, null, null, null, null, null, null, lookingFor);
+        return new TrackSearchCriteria(null, List.of(moods), null, null, null, null, null, null, null, null, null, lookingFor);
     }
 
     /** A unit vector along one axis — two different axes are as unrelated as two meanings can be. */

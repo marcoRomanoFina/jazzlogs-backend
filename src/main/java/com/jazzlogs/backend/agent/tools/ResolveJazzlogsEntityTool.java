@@ -65,7 +65,7 @@ public class ResolveJazzlogsEntityTool extends JazzTool {
                 + "entity's own name only, so pass just that name (\"So What\", not \"So What by Miles "
                 + "Davis\") and tell same-named candidates apart by their artistFullName and album. "
                 + "Candidates come best match first, each with its entityId and entityName.",
-            "Identificando el álbum/artista"
+            "Identifying the track, album or artist"
         );
         this.objectMapper = objectMapper;
         this.resolversByType = Map.of(

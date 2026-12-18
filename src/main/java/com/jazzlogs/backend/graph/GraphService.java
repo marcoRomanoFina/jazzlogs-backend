@@ -3,6 +3,7 @@ package com.jazzlogs.backend.graph;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -796,12 +797,15 @@ public class GraphService {
      *
      * @param requestedCodes the codes to look for, per dimension; a missing
      *                       dimension is the same as an empty list
+     * @param artistRole     if not {@code null}, only tracks where {@code artistId} has this
+     *                       {@code PERFORMED_ON} role (LEADER, SIDEMAN)
      * @param onlyAmong      if not {@code null}, the only tracks that may come
      *                       back — how a condition the graph knows nothing
      *                       about (see {@code TrackSearchService}) is applied
      */
     public List<TaggedTrack> findTracksByTags(
-        Map<VocabularyDimension, List<String>> requestedCodes, UUID albumId, UUID artistId, Collection<UUID> onlyAmong, int limit
+        Map<VocabularyDimension, List<String>> requestedCodes, UUID albumId, UUID artistId, String artistRole,
+        Collection<UUID> onlyAmong, int limit
     ) {
         List<String> onlyAmongIds = onlyAmong == null ? null : onlyAmong.stream().map(UUID::toString).toList();
 
@@ -811,7 +815,7 @@ public class GraphService {
             neo4jClient.query("""
                     MATCH (tr:Track)
                     WHERE ($albumId IS NULL OR EXISTS { (:Album {id: $albumId})-[:CONTAINS]->(tr) })
-                      AND ($artistId IS NULL OR EXISTS { (:Artist {id: $artistId})-[:PERFORMED_ON]->(tr) })
+                      AND ($artistId IS NULL OR EXISTS { (:Artist {id: $artistId})-[p:PERFORMED_ON]->(tr) WHERE $artistRole IS NULL OR p.role = $artistRole })
                       AND ($onlyAmongIds IS NULL OR tr.id IN $onlyAmongIds)
                       AND ALL(code IN $instrumentCodes WHERE EXISTS { (tr)-[:FEATURES_INSTRUMENT]->(:Instrument {code: code}) })
                     WITH tr,
@@ -829,6 +833,7 @@ public class GraphService {
                     """)
                 .bind(albumId == null ? null : albumId.toString()).to("albumId")
                 .bind(artistId == null ? null : artistId.toString()).to("artistId")
+                .bind(artistRole).to("artistRole")
                 .bind(onlyAmongIds).to("onlyAmongIds")
                 .bind(requestedCodes.getOrDefault(VocabularyDimension.STYLE, List.of())).to("styleCodes")
                 .bind(requestedCodes.getOrDefault(VocabularyDimension.MOOD, List.of())).to("moodCodes")
@@ -841,6 +846,126 @@ public class GraphService {
                 .all()
                 .stream()
                 .map(GraphService::toTaggedTrack)
+                .toList());
+    }
+
+    /**
+     * How {@code artistId} is credited on each of {@code trackIds} — the
+     * {@code PERFORMED_ON} role, such as LEADER or SIDEMAN. A track they are
+     * not credited on is simply missing from the map.
+     */
+    public Map<UUID, String> findArtistRolesOnTracks(UUID artistId, Collection<UUID> trackIds) {
+        List<String> ids = trackIds.stream().map(UUID::toString).toList();
+        return read("read roles of artist=" + artistId + " on tracks", () ->
+            neo4jClient.query("""
+                    MATCH (:Artist {id: $artistId})-[p:PERFORMED_ON]->(tr:Track)
+                    WHERE tr.id IN $trackIds AND p.role IS NOT NULL
+                    RETURN tr.id AS trackId, p.role AS role
+                    """)
+                .bind(artistId.toString()).to("artistId")
+                .bind(ids).to("trackIds")
+                .fetch()
+                .all()
+                .stream()
+                .collect(Collectors.toMap(
+                    row -> UUID.fromString((String) row.get("trackId")),
+                    row -> (String) row.get("role"),
+                    (first, second) -> first
+                )));
+    }
+
+    /**
+     * Who recorded with {@code artistId}: every artist credited on at least one
+     * of the same tracks, those with the most tracks together first. For each,
+     * the shared tracks with their own credit, and how many other tracks they
+     * play on — where to follow them next.
+     *
+     * @param limit at most this many collaborators
+     * @return the collaborators; empty if the artist has none or does not exist
+     */
+    @SuppressWarnings("unchecked")
+    public List<ArtistCollaborator> findCollaborators(UUID artistId, int limit) {
+        return read("find collaborators of artist=" + artistId, () ->
+            neo4jClient.query("""
+                    MATCH (a:Artist {id: $artistId})-[:PERFORMED_ON]->(t:Track)<-[p:PERFORMED_ON]-(b:Artist)
+                    WHERE b <> a
+                    WITH a, b, collect({trackId: t.id, trackName: t.name, role: p.role, instruments: p.instruments}) AS shared
+                    RETURN b.id AS artistId, b.name AS artistName, shared,
+                           COUNT { (b)-[:PERFORMED_ON]->(other:Track) WHERE NOT (a)-[:PERFORMED_ON]->(other) } AS otherTracks
+                    ORDER BY size(shared) DESC, artistName ASC
+                    LIMIT $limit
+                    """)
+                .bind(artistId.toString()).to("artistId")
+                .bind(limit).to("limit")
+                .fetch()
+                .all()
+                .stream()
+                .map(row -> new ArtistCollaborator(
+                    UUID.fromString((String) row.get("artistId")),
+                    (String) row.get("artistName"),
+                    ((List<Map<String, Object>>) row.get("shared")).stream()
+                        .map(track -> new ArtistCollaborator.SharedTrack(
+                            UUID.fromString((String) track.get("trackId")),
+                            (String) track.get("trackName"),
+                            (String) track.get("role"),
+                            track.get("instruments") == null ? List.of() : (List<String>) track.get("instruments")
+                        ))
+                        .toList(),
+                    ((Number) row.get("otherTracks")).intValue()
+                ))
+                .toList());
+    }
+
+    /**
+     * For each vocabulary dimension, how many of {@code trackIds} carry each
+     * tag, most common first. A tag no track carries is left out. Node labels
+     * name the dimension (Style, Mood, ...), which also keeps a track's
+     * BELONGS_TO a Playlist out of the styles.
+     */
+    public Map<VocabularyDimension, List<TagCount>> countTagsAmong(Collection<UUID> trackIds) {
+        List<String> ids = trackIds.stream().map(UUID::toString).toList();
+        Map<VocabularyDimension, List<TagCount>> counts = new EnumMap<>(VocabularyDimension.class);
+        read("count tags among tracks", () ->
+            neo4jClient.query("""
+                    MATCH (tr:Track)-->(tag)
+                    WHERE tr.id IN $trackIds AND (tag:Style OR tag:Mood OR tag:Context OR tag:Rhythm OR tag:Instrument)
+                    RETURN toUpper(head(labels(tag))) AS dimension, tag.code AS code, count(DISTINCT tr) AS tracks
+                    ORDER BY tracks DESC, code ASC
+                    """)
+                .bind(ids).to("trackIds")
+                .fetch()
+                .all())
+            .forEach(row -> counts
+                .computeIfAbsent(VocabularyDimension.valueOf((String) row.get("dimension")), dimension -> new ArrayList<>())
+                .add(new TagCount((String) row.get("code"), ((Number) row.get("tracks")).intValue())));
+        return counts;
+    }
+
+    /**
+     * Every artist credited on {@code trackIds}, with how many they lead and
+     * how many they play on as a sideman — the most-led first.
+     */
+    public List<ArtistCredits> countArtistCreditsAmong(Collection<UUID> trackIds) {
+        List<String> ids = trackIds.stream().map(UUID::toString).toList();
+        return read("count artist credits among tracks", () ->
+            neo4jClient.query("""
+                    MATCH (a:Artist)-[p:PERFORMED_ON]->(tr:Track)
+                    WHERE tr.id IN $trackIds
+                    WITH a, count(DISTINCT CASE WHEN p.role = 'LEADER' THEN tr END) AS asLeader,
+                            count(DISTINCT CASE WHEN p.role = 'SIDEMAN' THEN tr END) AS asSideman
+                    RETURN a.id AS artistId, a.name AS artistName, asLeader, asSideman
+                    ORDER BY asLeader DESC, asSideman DESC, artistName ASC
+                    """)
+                .bind(ids).to("trackIds")
+                .fetch()
+                .all()
+                .stream()
+                .map(row -> new ArtistCredits(
+                    UUID.fromString((String) row.get("artistId")),
+                    (String) row.get("artistName"),
+                    ((Number) row.get("asLeader")).intValue(),
+                    ((Number) row.get("asSideman")).intValue()
+                ))
                 .toList());
     }
 

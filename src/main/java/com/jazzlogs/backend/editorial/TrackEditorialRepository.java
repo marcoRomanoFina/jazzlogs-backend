@@ -116,6 +116,23 @@ public interface TrackEditorialRepository extends LikeableRepository<TrackEditor
         """)
     List<EditorialTrackSummaryRow> findRecent(Pageable pageable);
 
+    /** The highest-numbered editorials, highest first — {@code pageable} caps how many come back, it is not a real page. */
+    @Query("""
+        SELECT new com.jazzlogs.backend.editorial.EditorialTrackSummaryRow(
+            te.id, te.title, te.logNumber, te.dek,
+            t.id, t.name, te.coverImageUrl, alb.name, alb.artists[0].name, te.createdAt, te.likeCount
+        )
+        FROM TrackEditorial te
+        JOIN te.track t
+        JOIN t.album alb
+        ORDER BY te.logNumber DESC
+        """)
+    List<EditorialTrackSummaryRow> findHighestLogNumbers(Pageable pageable);
+
+    /** The track of every log — what the catalog is, for counting it. */
+    @Query("SELECT te.track.id FROM TrackEditorial te")
+    List<UUID> findAllTrackIds();
+
     boolean existsByLogNumber(int logNumber);
 
     /** The editorials numbered {@code from} to {@code to}, both included, in log-number order. */
