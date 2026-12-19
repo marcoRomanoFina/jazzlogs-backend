@@ -969,6 +969,38 @@ public class GraphService {
                 .toList());
     }
 
+    /**
+     * Records what a user told the agent they like or dislike, as a {@code
+     * LIKES} or {@code DISLIKES} edge from their {@code User} node, and removes
+     * the opposite edge if there was one: the latest thing they said wins.
+     * Recording the same thing again only refreshes when it was said.
+     *
+     * @param target the target's id (track, artist) or vocabulary code (tags)
+     * @return false if there is no such node in the graph, so nothing was recorded
+     */
+    public boolean recordTaste(UUID userId, TastePolarity polarity, TasteTargetType type, String target) {
+        // Label, key and relationship types come from enums, never from the model's input,
+        // so splicing them into the query is safe; the values themselves are bound.
+        String query = """
+            MATCH (t:%s {%s: $target})
+            MERGE (u:User {id: $userId})
+            WITH u, t
+            OPTIONAL MATCH (u)-[old:%s]->(t)
+            DELETE old
+            MERGE (u)-[r:%s]->(t)
+            SET r.at = datetime()
+            RETURN count(r) AS recorded
+            """.formatted(type.label(), type.key(), polarity.opposite().name(), polarity.name());
+        return writeReturning("record " + polarity + " " + type + "=" + target + " for user=" + userId, () ->
+            neo4jClient.query(query)
+                .bind(target).to("target")
+                .bind(userId.toString()).to("userId")
+                .fetch()
+                .one()
+                .map(row -> ((Number) row.get("recorded")).longValue() > 0)
+                .orElse(false));
+    }
+
     /** One {@link #findTracksByTags} row; keeps only the dimensions that matched something. */
     private static TaggedTrack toTaggedTrack(Map<String, Object> row) {
         Map<VocabularyDimension, List<String>> matchedTags = new EnumMap<>(VocabularyDimension.class);
@@ -996,6 +1028,16 @@ public class GraphService {
     private void write(String description, Runnable action) {
         try {
             action.run();
+        } catch (Exception ex) {
+            log.error("Neo4j write failed: {}", description, ex);
+            throw new GraphWriteException("Neo4j write failed: " + description, ex);
+        }
+    }
+
+    /** {@link #write}, for a write whose result the caller needs. */
+    private <T> T writeReturning(String description, Supplier<T> action) {
+        try {
+            return action.get();
         } catch (Exception ex) {
             log.error("Neo4j write failed: {}", description, ex);
             throw new GraphWriteException("Neo4j write failed: " + description, ex);

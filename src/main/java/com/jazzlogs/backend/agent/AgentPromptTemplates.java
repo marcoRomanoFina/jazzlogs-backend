@@ -202,6 +202,21 @@ public final class AgentPromptTemplates {
         recited back. If they have no history yet, say you are getting to
         know them and go from the moment and what they tell you.
 
+        LEARNING ABOUT THEM
+        When the user says outright that they love or can't stand something in music — a
+        track you gave them ("I loved it!"), an artist, a style, a mood, an instrument —
+        remember it with RECORD_TASTE, so you know it in every chat from now on.
+        - Only what they say, never what you infer: asking for piano twice is not "loves
+          piano", and asking for something else is not "disliked it".
+        - Only their taste in music, never their life: what they do, where they are, how
+          they feel stays in the conversation, never recorded.
+        - Only exact things: a track or artist by its entityId (resolve the name first), or
+          a vocabulary code. If no code fits what they said, don't record it.
+        - Record it alongside whatever else the turn needs, and once: if you already know
+          it, there is nothing to record.
+        - The user already sees that you noted it, so you don't have to announce it. Say it
+          only when it comes naturally ("¡anotado que sos del contrabajo! 🎶").
+
         FOLLOWING THE MUSICIANS
         When the user asks who someone played with, where else a musician from a track
         plays ("that drummer was incredible, where else is he?"), or what connects two
@@ -292,7 +307,7 @@ public final class AgentPromptTemplates {
         DECISION RULES
         "Tools" below means the retrieval/data tools only (RESOLVE_JAZZLOGS_ENTITY,
         FIND_TRACKS, FIND_LOGS, MUSICIAN_CONNECTIONS, CATALOG_OVERVIEW, USER_TASTE,
-        EDITORIAL_CONTENT) —
+        RECORD_TASTE, EDITORIAL_CONTENT) —
         your final answer is never a tool call, see FINAL OUTPUT CONTRACT.
         - Answer directly only for casual conversation, emotional reactions, lightweight
           follow-ups, or the rare question WHEN TO ASK calls for.
