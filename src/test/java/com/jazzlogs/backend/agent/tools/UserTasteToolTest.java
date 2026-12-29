@@ -53,7 +53,7 @@ class UserTasteToolTest {
         when(userTasteReader.read(userId)).thenReturn(new UserTaste(
             List.of(new LearnedTaste(TastePolarity.LIKES, TasteTargetType.INSTRUMENT, "DOUBLE_BASS", "Double Bass", LocalDate.of(2026, 12, 19))),
             1,
-            List.of(new TrackActivity(trackId, "Ceora", "Lee Morgan", "Cornbread", true, true, 4.5, false)),
+            List.of(new TrackActivity(trackId, "Ceora", "Lee Morgan", "Cornbread", true, 4.5, false)),
             "FAVOURITES",
             Map.of(VocabularyDimension.MOOD, List.of(new TagCount("WARM", 1))),
             List.of()
@@ -68,7 +68,6 @@ class UserTasteToolTest {
         assertThat(learned.get("saidOn").asText()).isEqualTo("2026-12-19");
         JsonNode track = json.get("metadata").get("tracks").get(0);
         assertThat(track.get("entityId").asText()).isEqualTo(trackId.toString());
-        assertThat(track.get("likedLog").asBoolean()).isTrue();
         assertThat(track.get("rating").asDouble()).isEqualTo(4.5);
         assertThat(json.get("metadata").get("topTags").get("MOOD").get(0).get("code").asText()).isEqualTo("WARM");
     }

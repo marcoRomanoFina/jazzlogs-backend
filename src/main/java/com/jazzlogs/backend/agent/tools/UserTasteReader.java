@@ -22,11 +22,12 @@ import lombok.AllArgsConstructor;
 
 /**
  * What one user has done in JazzLogs, for {@link UserTasteTool}: what they
- * told the agent they like or dislike, the tracks they listened to, liked,
- * rated or saved, and what their favourites have in common in the graph. Its own class so the tool stays a
- * thin adapter and this can be tested against the real database. Notes are
- * left out on purpose: they are written about a track, not to be read back as
- * a taste profile.
+ * told the agent they like or dislike, the tracks they listened to, rated or
+ * saved, and what their favourites have in common in the graph. Its own class
+ * so the tool stays a thin adapter and this can be tested against the real
+ * database. Notes are left out on purpose: they are written about a track, not
+ * to be read back as a taste profile. So are log likes: they are for the
+ * writing, not the track.
  */
 @Service
 @AllArgsConstructor
@@ -74,8 +75,8 @@ public class UserTasteReader {
     }
 
     /**
-     * What their taste is read from: the tracks they rated highly or whose log
-     * they liked; failing that, what they listened to; failing that, anything
+     * What their taste is read from: the tracks they rated highly; failing
+     * that, what they listened to; failing that, anything
      * they did.
      */
     private static Basis basisOf(List<UserTrackActivityRow> rows) {
@@ -90,8 +91,8 @@ public class UserTasteReader {
         return new Basis("ACTIVITY", rows.stream().map(UserTrackActivityRow::getTrackId).toList());
     }
 
-    private static boolean isFavourite(UserTrackActivityRow row) {
-        return row.getLikedLog() || (row.getRating() != null && row.getRating().compareTo(FAVOURITE_RATING) >= 0);
+    static boolean isFavourite(UserTrackActivityRow row) {
+        return row.getRating() != null && row.getRating().compareTo(FAVOURITE_RATING) >= 0;
     }
 
     private static TrackActivity toActivity(UserTrackActivityRow row, TrackCardRow card) {
@@ -101,7 +102,6 @@ public class UserTasteReader {
             card.getArtistFullName(),
             card.getAlbumName(),
             row.getListened(),
-            row.getLikedLog(),
             row.getRating() == null ? null : row.getRating().doubleValue(),
             row.getSavedForLater()
         );
@@ -140,7 +140,6 @@ public class UserTasteReader {
         String artist,
         String album,
         boolean listened,
-        boolean likedLog,
         Double rating,
         boolean savedForLater
     ) {

@@ -42,7 +42,7 @@ public class UserTasteTool extends JazzTool {
                 + "on. Takes no arguments. Returns what they told you they like or dislike in earlier "
                 + "chats (learned, most recent first, with the day they said it: trust it over "
                 + "anything inferred, and avoid what they dislike when something else fits); their most recent "
-                + "tracks, each with whether they listened to it, liked its log, their rating out of "
+                + "tracks, each with whether they listened to it, their rating out of "
                 + "5 and whether they saved it for later; the most common tags and the artists "
                 + "credited most among their favourites (tasteBasedOn says whether those come from "
                 + "favourites, from what they listened to, or from any activity); and how many "

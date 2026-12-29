@@ -122,7 +122,6 @@ class UserTasteReaderTest {
         Track ratedLow = persistTrackWithLog("Rated Low");
         Track someoneElses = persistTrackWithLog("Someone Else's");
 
-        listenService.markTrackListened(user.getId(), liked.getId());
         likeService.addLike(user.getId(), LikeableEntityType.EDITORIAL, trackEditorialRepository.findByTrackId(liked.getId()).orElseThrow().getId());
         trackRatingRepository.save(new TrackRating(user, rated, new BigDecimal("4.5")));
         listenService.markTrackListened(user.getId(), listened.getId());
@@ -132,12 +131,10 @@ class UserTasteReaderTest {
 
         UserTaste taste = userTasteReader.read(user.getId());
 
-        assertThat(taste.totalTracks()).isEqualTo(4);
+        // Liking a log is for the writing, not the track, so it is not activity on the track.
+        assertThat(taste.totalTracks()).isEqualTo(3);
         assertThat(taste.tracks()).extracting(TrackActivity::entityName)
-            .containsExactlyInAnyOrder("Liked Log", "Rated High", "Just Listened", "Rated Low");
-        TrackActivity likedActivity = activity(taste, "Liked Log");
-        assertThat(likedActivity.listened()).isTrue();
-        assertThat(likedActivity.likedLog()).isTrue();
+            .containsExactlyInAnyOrder("Rated High", "Just Listened", "Rated Low");
         TrackActivity ratedActivity = activity(taste, "Rated High");
         assertThat(ratedActivity.rating()).isEqualTo(4.5);
         assertThat(activity(taste, "Just Listened").savedForLater()).isTrue();
@@ -145,7 +142,7 @@ class UserTasteReaderTest {
         assertThat(taste.tasteBasedOn()).isEqualTo("FAVOURITES");
         ArgumentCaptor<Collection<UUID>> basis = ArgumentCaptor.forClass(Collection.class);
         verify(graphService).countTagsAmong(basis.capture());
-        assertThat(basis.getValue()).containsExactlyInAnyOrder(liked.getId(), rated.getId());
+        assertThat(basis.getValue()).containsExactly(rated.getId());
     }
 
     @Test
