@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,9 @@ import com.jazzlogs.backend.editorial.dto.BlockRequest;
 import com.jazzlogs.backend.editorial.dto.TrackEditorialRequest;
 import com.jazzlogs.backend.embedding.EmbeddingService;
 import com.jazzlogs.backend.graph.GraphService;
+import com.jazzlogs.backend.graph.LearnedTaste;
+import com.jazzlogs.backend.graph.TastePolarity;
+import com.jazzlogs.backend.graph.TasteTargetType;
 import com.jazzlogs.backend.like.LikeService;
 import com.jazzlogs.backend.like.LikeableEntityType;
 import com.jazzlogs.backend.listen.ListenService;
@@ -162,6 +166,21 @@ class UserTasteReaderTest {
         assertThat(taste.tracks()).isEmpty();
         assertThat(taste.tasteBasedOn()).isNull();
         verify(graphService, never()).countTagsAmong(anyCollection());
+    }
+
+    // What they said comes from the graph alone, so it shows up even before
+    // they have done anything in the app.
+    @Test
+    void whatTheyToldTheAgent_isReturnedEvenWithoutActivity() {
+        LearnedTaste dislike = new LearnedTaste(
+            TastePolarity.DISLIKES, TasteTargetType.STYLE, "FREE_JAZZ", "Free Jazz", LocalDate.of(2026, 12, 19)
+        );
+        when(graphService.findLearnedTaste(user.getId(), UserTasteReader.MAX_LEARNED)).thenReturn(List.of(dislike));
+
+        UserTaste taste = userTasteReader.read(user.getId());
+
+        assertThat(taste.learned()).containsExactly(dislike);
+        assertThat(taste.totalTracks()).isZero();
     }
 
     private static TrackActivity activity(UserTaste taste, String name) {

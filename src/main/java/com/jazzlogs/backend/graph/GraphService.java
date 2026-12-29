@@ -2,8 +2,10 @@ package com.jazzlogs.backend.graph;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -999,6 +1001,40 @@ public class GraphService {
                 .one()
                 .map(row -> ((Number) row.get("recorded")).longValue() > 0)
                 .orElse(false));
+    }
+
+    /**
+     * Everything the user told the agent they like or dislike ({@link
+     * #recordTaste}), most recently said first, capped at {@code limit}.
+     * Empty if they have no User node or have told it nothing yet.
+     */
+    public List<LearnedTaste> findLearnedTaste(UUID userId, int limit) {
+        List<String> labels = Arrays.stream(TasteTargetType.values()).map(TasteTargetType::label).toList();
+        return read("find learned taste of user=" + userId, () ->
+            neo4jClient.query("""
+                    MATCH (:User {id: $userId})-[r:LIKES|DISLIKES]->(t)
+                    WITH r, t, [l IN labels(t) WHERE l IN $labels][0] AS label
+                    WHERE label IS NOT NULL
+                    RETURN type(r) AS polarity, label,
+                           coalesce(t.id, t.code) AS target, coalesce(t.name, t.label) AS name,
+                           toString(date(r.at)) AS saidOn
+                    ORDER BY r.at DESC
+                    LIMIT $limit
+                    """)
+                .bind(userId.toString()).to("userId")
+                .bind(labels).to("labels")
+                .bind(limit).to("limit")
+                .fetch()
+                .all()
+                .stream()
+                .map(row -> new LearnedTaste(
+                    TastePolarity.valueOf((String) row.get("polarity")),
+                    TasteTargetType.fromLabel((String) row.get("label")),
+                    (String) row.get("target"),
+                    (String) row.get("name"),
+                    LocalDate.parse((String) row.get("saidOn"))
+                ))
+                .toList());
     }
 
     /** One {@link #findTracksByTags} row; keeps only the dimensions that matched something. */

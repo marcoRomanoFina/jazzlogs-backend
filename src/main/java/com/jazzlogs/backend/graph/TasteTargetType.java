@@ -32,6 +32,16 @@ public enum TasteTargetType {
         return key;
     }
 
+    /** The type whose node label is {@code label}. */
+    public static TasteTargetType fromLabel(String label) {
+        for (TasteTargetType type : values()) {
+            if (type.label.equals(label)) {
+                return type;
+            }
+        }
+        throw new IllegalArgumentException("No taste target type for node label " + label);
+    }
+
     /** Whether the target is a catalog entity (by id) rather than a vocabulary tag (by code). */
     public boolean isCatalogEntity() {
         return "id".equals(key);

@@ -99,7 +99,7 @@ The chat (`POST /chats`, `POST /chats/{chatId}/messages`) is backed by a single 
 | `FIND_LOGS` | A log by its number, or the newest ones — for "log #12" or "the last log" |
 | `MUSICIAN_CONNECTIONS` | Who an artist recorded with: a Neo4j traversal over shared `PERFORMED_ON` credits, with each collaborator's instruments and where else they play |
 | `CATALOG_OVERVIEW` | What the catalog covers: number of logs, how many carry each style/mood/context/rhythm/instrument, and the artists with their leader/sideman counts — Neo4j aggregations over the logged tracks |
-| `USER_TASTE` | The chatting user's own history — tracks they listened to, liked, rated or saved — and the tags and artists their favourites share; one native query over the generic listens/likes/saved-items tables plus ratings |
+| `USER_TASTE` | What the agent knows about the chatting user: what they told it they like or dislike (the `LIKES`/`DISLIKES` edges from `RECORD_TASTE`), the tracks they listened to, liked, rated or saved, and the tags and artists their favourites share; one native query over the generic listens/likes/saved-items tables plus ratings |
 | `RECORD_TASTE` | Remembers something the user said they like or dislike — a track, artist or vocabulary tag, never free text — as a `LIKES`/`DISLIKES` edge from their `User` node, so the agent knows it in every chat |
 | `EDITORIAL_CONTENT` | Everything JazzLogs has on one track: its metadata, personnel and complete log |
 
