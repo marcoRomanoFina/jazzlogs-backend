@@ -1029,6 +1029,76 @@ public class GraphService {
     }
 
     /**
+     * For each of {@code candidateIds} that carries at least one of the
+     * requested codes in every dimension asked for, how it connects to {@code
+     * seedTrackIds}: the musicians and tags they share. Also returns the
+     * candidate's own artists and tags, so the caller can match them against
+     * what the user said they like or dislike.
+     *
+     * @param requiredCodes per dimension, the codes a candidate must carry at least
+     *                      one of; a missing or empty dimension does not filter
+     */
+    @SuppressWarnings("unchecked")
+    public List<TasteConnections> findTasteConnections(
+        Collection<UUID> candidateIds, Collection<UUID> seedTrackIds, Map<VocabularyDimension, List<String>> requiredCodes
+    ) {
+        List<String> tagLabels = Arrays.stream(TasteTargetType.values())
+            .filter(type -> !type.isCatalogEntity())
+            .map(TasteTargetType::label)
+            .toList();
+        return read("find taste connections", () ->
+            neo4jClient.query("""
+                    MATCH (c:Track) WHERE c.id IN $candidateIds
+                      AND (size($styleCodes) = 0 OR EXISTS { (c)-[:BELONGS_TO]->(x:Style) WHERE x.code IN $styleCodes })
+                      AND (size($moodCodes) = 0 OR EXISTS { (c)-[:EVOKES_MOOD]->(x:Mood) WHERE x.code IN $moodCodes })
+                      AND (size($contextCodes) = 0 OR EXISTS { (c)-[:PERFECT_FOR]->(x:Context) WHERE x.code IN $contextCodes })
+                      AND (size($rhythmCodes) = 0 OR EXISTS { (c)-[:HAS_RHYTHM]->(x:Rhythm) WHERE x.code IN $rhythmCodes })
+                      AND (size($instrumentCodes) = 0 OR EXISTS { (c)-[:FEATURES_INSTRUMENT]->(x:Instrument) WHERE x.code IN $instrumentCodes })
+                    RETURN c.id AS trackId, c.name AS trackName,
+                      [(s:Track)<-[:PERFORMED_ON]-(a:Artist)-[:PERFORMED_ON]->(c) WHERE s.id IN $seedIds AND s <> c
+                        | {artistId: a.id, artistName: a.name, viaId: s.id, viaName: s.name}] AS sharedMusicians,
+                      [(s:Track)-[r]->(t)<-[r2]-(c) WHERE s.id IN $seedIds AND s <> c AND type(r) = type(r2)
+                          AND labels(t)[0] IN $tagLabels
+                        | {label: labels(t)[0], code: t.code, name: t.label, viaId: s.id, viaName: s.name}] AS sharedTags,
+                      [(a:Artist)-[:PERFORMED_ON]->(c) | {id: a.id, name: a.name}] AS artists,
+                      [(c)-->(t) WHERE labels(t)[0] IN $tagLabels | {label: labels(t)[0], code: t.code, name: t.label}] AS tags
+                    """)
+                .bind(candidateIds.stream().map(UUID::toString).toList()).to("candidateIds")
+                .bind(seedTrackIds.stream().map(UUID::toString).toList()).to("seedIds")
+                .bind(tagLabels).to("tagLabels")
+                .bind(requiredCodes.getOrDefault(VocabularyDimension.STYLE, List.of())).to("styleCodes")
+                .bind(requiredCodes.getOrDefault(VocabularyDimension.MOOD, List.of())).to("moodCodes")
+                .bind(requiredCodes.getOrDefault(VocabularyDimension.CONTEXT, List.of())).to("contextCodes")
+                .bind(requiredCodes.getOrDefault(VocabularyDimension.RHYTHM, List.of())).to("rhythmCodes")
+                .bind(requiredCodes.getOrDefault(VocabularyDimension.INSTRUMENT, List.of())).to("instrumentCodes")
+                .fetch()
+                .all()
+                .stream()
+                .map(row -> new TasteConnections(
+                    UUID.fromString((String) row.get("trackId")),
+                    (String) row.get("trackName"),
+                    ((List<Map<String, Object>>) row.get("sharedMusicians")).stream()
+                        .map(m -> new TasteConnections.SharedMusician(
+                            UUID.fromString((String) m.get("artistId")), (String) m.get("artistName"),
+                            UUID.fromString((String) m.get("viaId")), (String) m.get("viaName")))
+                        .toList(),
+                    ((List<Map<String, Object>>) row.get("sharedTags")).stream()
+                        .map(t -> new TasteConnections.SharedTag(
+                            TasteTargetType.fromLabel((String) t.get("label")), (String) t.get("code"), (String) t.get("name"),
+                            UUID.fromString((String) t.get("viaId")), (String) t.get("viaName")))
+                        .toList(),
+                    ((List<Map<String, Object>>) row.get("artists")).stream()
+                        .map(a -> new TasteConnections.Artist(UUID.fromString((String) a.get("id")), (String) a.get("name")))
+                        .toList(),
+                    ((List<Map<String, Object>>) row.get("tags")).stream()
+                        .map(t -> new TasteConnections.Tag(
+                            TasteTargetType.fromLabel((String) t.get("label")), (String) t.get("code"), (String) t.get("name")))
+                        .toList()
+                ))
+                .toList());
+    }
+
+    /**
      * Everything the user told the agent they like or dislike ({@link
      * #recordTaste}), most recently said first, capped at {@code limit}.
      * Empty if they have no User node or have told it nothing yet.
