@@ -37,6 +37,15 @@ public interface TrackRatingRepository extends JpaRepository<TrackRating, UUID> 
         """)
     List<TrackRatingStats> getRatingStatsForTracks(@Param("trackIds") List<UUID> trackIds);
 
+    /** Every rating one user has given, as plain values — no entity, nothing lazy to load. */
+    @Query("SELECT tr.track.id AS trackId, tr.rating AS rating FROM TrackRating tr WHERE tr.user.id = :userId")
+    List<UserRating> findRatingsByUserId(@Param("userId") UUID userId);
+
+    interface UserRating {
+        UUID getTrackId();
+        BigDecimal getRating();
+    }
+
     interface TrackRatingStats {
         UUID getTrackId();
         BigDecimal getAvgRating();

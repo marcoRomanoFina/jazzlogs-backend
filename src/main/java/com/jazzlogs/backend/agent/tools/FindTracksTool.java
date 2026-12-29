@@ -63,6 +63,12 @@ public class FindTracksTool extends JazzTool {
                 "enum", List.of(PerformanceRole.LEADER.name(), PerformanceRole.SIDEMAN.name()),
                 "description", "Only with artistId: only the tracks where that artist leads the band (LEADER) or "
                     + "plays in someone else's (SIDEMAN). Set it only when the user asks for one or the other."
+            )),
+            Map.entry("onlyRated", Map.of(
+                "type", "boolean",
+                "description", "Only the tracks this user has rated, their highest rated first. Set it only when "
+                    + "they ask for something from what they already know and loved (\"one of my favourites for "
+                    + "the morning\", \"what did I rate best?\")."
             ))
         ),
         "required", List.of()
@@ -90,7 +96,8 @@ public class FindTracksTool extends JazzTool {
                 + "part of its log nearest to what you described. Returns a handful of candidates, best "
                 + "first, each with its entityId, entityName, artist, album, its profile (vocal "
                 + "profile, energy, accessibility, mood intensity, tempo feel, composition type) and "
-                + "whether the user has already listened to it. With an artistId, each also comes with artistRole — LEADER on their "
+                + "whether the user has already listened to it, and yourRating, their rating out of 5 if they "
+                + "gave one. With onlyRated, only tracks they rated come back, highest rated first. With an artistId, each also comes with artistRole — LEADER on their "
                 + "own records, SIDEMAN where they play in someone else's band — and the ones they lead come "
                 + "first. A candidate is not "
                 + "yet something to write about: read the one you choose with EDITORIAL_CONTENT.",
@@ -121,12 +128,13 @@ public class FindTracksTool extends JazzTool {
             parseOptionalId(args.albumId(), "albumId"),
             parseOptionalId(args.artistId(), "artistId"),
             parseOptionalRole(args.artistRole()),
-            args.lookingFor()
+            args.lookingFor(),
+            Boolean.TRUE.equals(args.onlyRated())
         );
 
         List<TrackCandidate> candidates = trackSearchService.search(criteria, userId);
 
-        return new ToolExecutionResult(writeJson(new Output(buildContent(candidates), new Metadata(candidates))), true);
+        return new ToolExecutionResult(writeJson(new Output(buildContent(candidates, criteria), new Metadata(candidates))), true);
     }
 
     /** Parses the model's raw JSON args, rejecting malformed JSON. */
@@ -168,11 +176,14 @@ public class FindTracksTool extends JazzTool {
     }
 
     /** The summary line the model reads first — on an empty result, it says what to try instead of leaving a dead end. */
-    private static String buildContent(List<TrackCandidate> candidates) {
+    private static String buildContent(List<TrackCandidate> candidates, TrackSearchCriteria criteria) {
+        if (candidates.isEmpty() && criteria.onlyRated()) {
+            return "Nothing they rated matches. Try without onlyRated, or with fewer filters.";
+        }
         if (candidates.isEmpty()) {
             return "No tracks matched. Try fewer or different tags, drop a level or the album/artist scope, or describe what you are looking for instead.";
         }
-        return "Found " + candidates.size() + " track(s), best match first.";
+        return "Found " + candidates.size() + " track(s), " + (criteria.onlyRated() ? "highest rated first." : "best match first.");
     }
 
     /** Serializes the tool's output — a failure here is our bug, not the model's, hence {@link IllegalStateException}. */
@@ -209,7 +220,8 @@ public class FindTracksTool extends JazzTool {
         String moodIntensity,
         String albumId,
         String artistId,
-        String artistRole
+        String artistRole,
+        Boolean onlyRated
     ) {
     }
 

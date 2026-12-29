@@ -1,7 +1,9 @@
 package com.jazzlogs.backend.tracksearch;
 
 import java.util.Collection;
+import java.math.BigDecimal;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,6 +27,8 @@ import com.jazzlogs.backend.graph.VocabularyDimension;
 import com.jazzlogs.backend.listen.ListenService;
 import com.jazzlogs.backend.track.TrackRepository;
 import com.jazzlogs.backend.track.TrackRepository.TrackCardRow;
+import com.jazzlogs.backend.trackrating.TrackRatingRepository;
+import com.jazzlogs.backend.trackrating.TrackRatingRepository.UserRating;
 import com.jazzlogs.backend.tracksearch.TrackCandidate.Passage;
 
 import lombok.AllArgsConstructor;
@@ -50,6 +54,10 @@ import lombok.AllArgsConstructor;
  * is embedded and each track is scored by its closest block. Within a pool
  * that is done exactly; across the whole catalog it goes through the vector
  * index, so neither path gets slower as the catalog grows.
+ *
+ * <p>Asked for only what the user rated, the pool is their rated tracks and
+ * their rating has the last word on the order: highest first, whatever else
+ * ranked them.
  */
 @Service
 @AllArgsConstructor
@@ -82,9 +90,11 @@ public class TrackSearchService {
     private final TrackRepository trackRepository;
     private final EmbeddingService embeddingService;
     private final ListenService listenService;
+    private final TrackRatingRepository trackRatingRepository;
 
     /**
-     * @param userId who the search is for — only used to mark what they have already listened to
+     * @param userId who the search is for — to mark what they have listened to and rated, and
+     *               to know which tracks are theirs when only rated ones are asked for
      * @return up to {@link #MAX_CANDIDATES} tracks, best match first; empty if nothing matched
      * @throws IllegalArgumentException if {@code criteria} has nothing to search by
      */
@@ -93,30 +103,49 @@ public class TrackSearchService {
         if (criteria.isEmpty()) {
             throw new IllegalArgumentException("Nothing to search by: give tags, levels, an album or artist, or a phrase to look for");
         }
-        List<TrackCandidate> candidates = describe(rank(criteria), userId);
+        Map<UUID, BigDecimal> ratings = trackRatingRepository.findRatingsByUserId(userId).stream()
+            .collect(Collectors.toMap(UserRating::getTrackId, UserRating::getRating));
+        List<TrackCandidate> candidates = describe(rank(criteria, ratings), userId, ratings);
         return criteria.artistId() == null ? candidates : withArtistRoles(candidates, criteria.artistId());
     }
 
     // --- ranking: which tracks, in what order, and why ---
 
-    private List<Ranked> rank(TrackSearchCriteria criteria) {
+    private List<Ranked> rank(TrackSearchCriteria criteria, Map<UUID, BigDecimal> ratings) {
         if (!criteria.narrowsTheCatalog()) {
             return closestPassages(criteria.lookingFor()).stream().map(Ranked::byMeaning).toList();
         }
 
-        List<TaggedTrack> pool = pool(criteria);
+        List<TaggedTrack> pool = pool(criteria, ratings.keySet());
+        // Sorting is stable, so tracks rated the same keep the order they had.
+        Comparator<UUID> highestRatedFirst = Comparator.comparing(ratings::get, Comparator.reverseOrder());
         if (pool.isEmpty() || !criteria.hasPhrase()) {
-            return pool.stream().limit(MAX_CANDIDATES).map(Ranked::byTags).toList();
+            var tracks = pool.stream();
+            if (criteria.onlyRated()) {
+                tracks = tracks.sorted(Comparator.comparing(TaggedTrack::trackId, highestRatedFirst));
+            }
+            return tracks.limit(MAX_CANDIDATES).map(Ranked::byTags).toList();
         }
 
         Map<UUID, TaggedTrack> pooled = pool.stream().collect(Collectors.toMap(TaggedTrack::trackId, Function.identity()));
-        return closestPassagesAmong(criteria.lookingFor(), pooled.keySet()).stream()
-            .map(row -> new Ranked(row.getTrackId(), pooled.get(row.getTrackId()).matchedTags(), toPassage(row)))
-            .toList();
+        var ranked = closestPassagesAmong(criteria.lookingFor(), pooled.keySet()).stream()
+            .map(row -> new Ranked(row.getTrackId(), pooled.get(row.getTrackId()).matchedTags(), toPassage(row)));
+        if (criteria.onlyRated()) {
+            ranked = ranked.sorted(Comparator.comparing(Ranked::trackId, highestRatedFirst));
+        }
+        return ranked.toList();
     }
 
-    /** The eligible tracks, best tagged first: what the graph returns once the levels, if any, have said which tracks it may choose from. */
-    private List<TaggedTrack> pool(TrackSearchCriteria criteria) {
+    /**
+     * The eligible tracks, best tagged first: what the graph returns once the
+     * levels and the user's ratings, if asked for, have said which tracks it
+     * may choose from.
+     */
+    private List<TaggedTrack> pool(TrackSearchCriteria criteria, Set<UUID> rated) {
+        if (criteria.onlyRated() && rated.isEmpty()) {
+            return List.of();
+        }
+        Collection<UUID> onlyAmong = criteria.onlyRated() ? rated : null;
         List<UUID> atTheLevels = null;
         if (criteria.hasLevels()) {
             atTheLevels = trackRepository.findIdsByLevels(
@@ -126,8 +155,20 @@ public class TrackSearchService {
                 return List.of();
             }
         }
+        if (atTheLevels != null) {
+            Set<UUID> both = new HashSet<>(atTheLevels);
+            if (onlyAmong != null) {
+                both.retainAll(onlyAmong);
+            }
+            onlyAmong = both;
+        }
+        if (onlyAmong != null && onlyAmong.isEmpty()) {
+            return List.of();
+        }
+        // Every rated track is fetched, not just a pool's worth: their rating, not the tags, decides the top.
+        int size = criteria.onlyRated() ? Math.max(POOL_SIZE, onlyAmong.size()) : POOL_SIZE;
         return graphService.findTracksByTags(
-            criteria.tagCodes(), criteria.albumId(), criteria.artistId(), nameOf(criteria.artistRole()), atTheLevels, POOL_SIZE
+            criteria.tagCodes(), criteria.albumId(), criteria.artistId(), nameOf(criteria.artistRole()), onlyAmong, size
         );
     }
 
@@ -163,7 +204,7 @@ public class TrackSearchService {
      * track with no row of its own (still in the graph, gone from the
      * catalog) is dropped rather than returned half-described.
      */
-    private List<TrackCandidate> describe(List<Ranked> ranked, UUID userId) {
+    private List<TrackCandidate> describe(List<Ranked> ranked, UUID userId, Map<UUID, BigDecimal> ratings) {
         if (ranked.isEmpty()) {
             return List.of();
         }
@@ -174,11 +215,13 @@ public class TrackSearchService {
 
         return ranked.stream()
             .filter(track -> cards.containsKey(track.trackId()))
-            .map(track -> toCandidate(track, cards.get(track.trackId()), listened.contains(track.trackId())))
+            .map(track -> toCandidate(
+                track, cards.get(track.trackId()), listened.contains(track.trackId()), ratings.get(track.trackId())
+            ))
             .toList();
     }
 
-    private static TrackCandidate toCandidate(Ranked track, TrackCardRow card, boolean alreadyListened) {
+    private static TrackCandidate toCandidate(Ranked track, TrackCardRow card, boolean alreadyListened, BigDecimal rating) {
         return new TrackCandidate(
             track.trackId(),
             card.getName(),
@@ -191,7 +234,8 @@ public class TrackSearchService {
             track.matchedTags(),
             track.closestPassage(),
             alreadyListened,
-            null
+            null,
+            rating == null ? null : rating.doubleValue()
         );
     }
 
@@ -210,7 +254,7 @@ public class TrackSearchService {
         return candidates.stream()
             .map(c -> new TrackCandidate(
                 c.entityId(), c.entityName(), c.artistFullName(), c.album(), c.profile(),
-                c.matchedTags(), c.closestPassage(), c.alreadyListened(), roles.get(c.entityId())
+                c.matchedTags(), c.closestPassage(), c.alreadyListened(), roles.get(c.entityId()), c.yourRating()
             ))
             .sorted(Comparator.comparing(c -> !LEADER.equals(c.artistRole())))
             .toList();

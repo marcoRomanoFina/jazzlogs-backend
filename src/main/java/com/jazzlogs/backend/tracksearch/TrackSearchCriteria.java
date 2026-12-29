@@ -25,13 +25,16 @@ import com.jazzlogs.backend.vocabulary.StyleVocabulary;
  *       the track has to be;</li>
  *   <li><b>scope</b> — an album and/or an artist to stay inside;</li>
  *   <li><b>lookingFor</b> — a phrase describing the music, matched against
- *       what the logs actually say.</li>
+ *       what the logs actually say;</li>
+ *   <li><b>onlyRated</b> — only the tracks the user rated, their highest
+ *       rated first.</li>
  * </ul>
  * Normalizes itself: a missing tag list is an empty one and a blank phrase
  * is no phrase, so nothing downstream has to check for null.
  *
  * @param artistId   an artist who plays on the track, as leader or sideman
  * @param artistRole only tracks where {@code artistId} has this role; requires {@code artistId}
+ * @param onlyRated  only tracks the user rated, ordered by their rating, highest first
  */
 public record TrackSearchCriteria(
     List<StyleVocabulary> styles,
@@ -45,7 +48,8 @@ public record TrackSearchCriteria(
     UUID albumId,
     UUID artistId,
     PerformanceRole artistRole,
-    String lookingFor
+    String lookingFor,
+    boolean onlyRated
 ) {
 
     public TrackSearchCriteria {
@@ -78,7 +82,7 @@ public record TrackSearchCriteria(
 
     /** Whether anything here restricts which tracks are eligible — everything but the phrase, which only orders them. */
     public boolean narrowsTheCatalog() {
-        return hasTags() || hasLevels() || hasScope();
+        return hasTags() || hasLevels() || hasScope() || onlyRated;
     }
 
     /** Whether there is nothing here to search by at all. */

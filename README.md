@@ -95,7 +95,7 @@ The chat (`POST /chats`, `POST /chats/{chatId}/messages`) is backed by a single 
 | Tool | What it does |
 |---|---|
 | `RESOLVE_JAZZLOGS_ENTITY` | Free-text album/track/artist name → ranked catalog id candidates, via Postgres `pg_trgm` fuzzy search |
-| `FIND_TRACKS` | Candidate tracks from a description (pgvector similarity over the logs' text) plus vocabulary tags, levels and an album/artist scope; each comes with the passage of its log closest to the request |
+| `FIND_TRACKS` | Candidate tracks from a description (pgvector similarity over the logs' text) plus vocabulary tags, levels and an album/artist scope; each comes with the passage of its log closest to the request and the user's own rating; `onlyRated` narrows it to what they rated, highest first ("one of my favourites for the morning") |
 | `FIND_LOGS` | A log by its number, or the newest ones — for "log #12" or "the last log" |
 | `MUSICIAN_CONNECTIONS` | Who an artist recorded with: a Neo4j traversal over shared `PERFORMED_ON` credits, with each collaborator's instruments and where else they play |
 | `CATALOG_OVERVIEW` | What the catalog covers: number of logs, how many carry each style/mood/context/rhythm/instrument, and the artists with their leader/sideman counts — Neo4j aggregations over the logged tracks |

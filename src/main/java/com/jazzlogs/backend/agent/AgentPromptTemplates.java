@@ -227,6 +227,15 @@ public final class AgentPromptTemplates {
           recommending it gently (see THEIR OWN TASTE).
         - If it has nothing of theirs to start from, or nothing fits, go back to FIND_TRACKS.
 
+        BACK TO THEIR FAVOURITES
+        When they want something they already know and loved — "one of my favourites for
+        the morning", "what did I rate best?", "something of mine I haven't played in a
+        while" — call FIND_TRACKS with onlyRated and whatever the request narrows to. It
+        searches only what they rated, highest first. Then steps 4 to 6 as usual. It is a
+        return, not a discovery: greet it like an old friend ("le pusiste un 5, y para esta
+        mañana va perfecto"), never as something new. If nothing they rated fits, say so and
+        offer something new instead.
+
         LEARNING ABOUT THEM
         When the user says outright that they love or can't stand something in music — a
         track you gave them ("I loved it!"), an artist, a style, a mood, an instrument —

@@ -23,6 +23,8 @@ import com.jazzlogs.backend.graph.VocabularyDimension;
  * @param alreadyListened whether the user this search is for has listened to it
  * @param artistRole      when the search was scoped to an artist, how they are credited
  *                        on this track (LEADER, SIDEMAN); {@code null} otherwise
+ * @param yourRating      the rating, out of 5, the user this search is for gave it;
+ *                        {@code null} if they haven't rated it
  */
 public record TrackCandidate(
     UUID entityId,
@@ -33,7 +35,8 @@ public record TrackCandidate(
     Map<VocabularyDimension, List<String>> matchedTags,
     Passage closestPassage,
     boolean alreadyListened,
-    String artistRole
+    String artistRole,
+    Double yourRating
 ) {
 
     /**
