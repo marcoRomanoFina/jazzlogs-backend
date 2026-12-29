@@ -18,11 +18,6 @@ import com.jazzlogs.backend.graph.GraphService;
 import com.jazzlogs.backend.graph.TastePolarity;
 import com.jazzlogs.backend.graph.TasteTargetType;
 import com.jazzlogs.backend.track.TrackRepository;
-import com.jazzlogs.backend.vocabulary.ContextVocabulary;
-import com.jazzlogs.backend.vocabulary.InstrumentVocabulary;
-import com.jazzlogs.backend.vocabulary.MoodVocabulary;
-import com.jazzlogs.backend.vocabulary.RhythmVocabulary;
-import com.jazzlogs.backend.vocabulary.StyleVocabulary;
 
 /**
  * The agent's one way of learning about the user: it records something they
@@ -108,34 +103,22 @@ public class RecordTasteTool extends JazzTool {
      * what was wrong.
      */
     private String requireTarget(TasteTargetType type, String raw) {
-        if (raw == null || raw.isBlank()) {
-            throw new IllegalArgumentException("target must not be blank");
+        String target = TasteTargets.canonical(type, raw);
+        switch (type) {
+            case TRACK -> requireExisting(target, trackRepository::existsById, "track");
+            case ARTIST -> requireExisting(target, artistRepository::existsById, "artist");
+            default -> { }
         }
-        return switch (type) {
-            case TRACK -> requireExisting(raw, trackRepository::existsById, "track");
-            case ARTIST -> requireExisting(raw, artistRepository::existsById, "artist");
-            case STYLE -> parseEnumValue(raw, StyleVocabulary.class, "style").name();
-            case MOOD -> parseEnumValue(raw, MoodVocabulary.class, "mood").name();
-            case CONTEXT -> parseEnumValue(raw, ContextVocabulary.class, "context").name();
-            case RHYTHM -> parseEnumValue(raw, RhythmVocabulary.class, "rhythm").name();
-            case INSTRUMENT -> parseEnumValue(raw, InstrumentVocabulary.class, "instrument").name();
-        };
+        return target;
     }
 
-    private static String requireExisting(String raw, Predicate<UUID> exists, String kind) {
-        UUID id;
-        try {
-            id = UUID.fromString(raw);
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("target is not a valid " + kind + " id: " + raw);
-        }
-        if (!exists.test(id)) {
+    private static void requireExisting(String target, Predicate<UUID> exists, String kind) {
+        if (!exists.test(UUID.fromString(target))) {
             throw new IllegalArgumentException(
-                "target " + raw + " is not a " + kind + " in the JazzLogs catalog. Resolve it by name with "
+                "target " + target + " is not a " + kind + " in the JazzLogs catalog. Resolve it by name with "
                     + ResolveJazzlogsEntityTool.NAME + " first."
             );
         }
-        return id.toString();
     }
 
     /** Parses the model's raw JSON args, rejecting malformed JSON. */

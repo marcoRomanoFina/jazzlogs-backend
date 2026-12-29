@@ -1004,6 +1004,31 @@ public class GraphService {
     }
 
     /**
+     * Forgets what the user told the agent about a target, whether they liked
+     * or disliked it: removes the {@code LIKES} or {@code DISLIKES} edge from
+     * their {@code User} node.
+     *
+     * @param target the target's id (track, artist) or vocabulary code (tags)
+     * @return false if nothing was known about it, so nothing was forgotten
+     */
+    public boolean forgetTaste(UUID userId, TasteTargetType type, String target) {
+        // Label and key come from the enum, never from the model's input; the values are bound.
+        String query = """
+            MATCH (:User {id: $userId})-[r:LIKES|DISLIKES]->(:%s {%s: $target})
+            DELETE r
+            RETURN count(*) AS forgotten
+            """.formatted(type.label(), type.key());
+        return writeReturning("forget " + type + "=" + target + " for user=" + userId, () ->
+            neo4jClient.query(query)
+                .bind(target).to("target")
+                .bind(userId.toString()).to("userId")
+                .fetch()
+                .one()
+                .map(row -> ((Number) row.get("forgotten")).longValue() > 0)
+                .orElse(false));
+    }
+
+    /**
      * Everything the user told the agent they like or dislike ({@link
      * #recordTaste}), most recently said first, capped at {@code limit}.
      * Empty if they have no User node or have told it nothing yet.

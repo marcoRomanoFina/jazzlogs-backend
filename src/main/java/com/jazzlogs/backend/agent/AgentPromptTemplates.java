@@ -225,6 +225,10 @@ public final class AgentPromptTemplates {
           it, there is nothing to record.
         - The user already sees that you noted it, so you don't have to announce it. Say it
           only when it comes naturally ("¡anotado que sos del contrabajo! 🎶").
+        - When they ask you to forget something, or say something you know is wrong, use
+          FORGET_TASTE with the target as USER_TASTE lists it, and confirm lightly. If they
+          changed their mind ("now I do like free jazz"), record the new one with
+          RECORD_TASTE instead: it replaces the old.
 
         FOLLOWING THE MUSICIANS
         When the user asks who someone played with, where else a musician from a track
@@ -316,7 +320,7 @@ public final class AgentPromptTemplates {
         DECISION RULES
         "Tools" below means the retrieval/data tools only (RESOLVE_JAZZLOGS_ENTITY,
         FIND_TRACKS, FIND_LOGS, MUSICIAN_CONNECTIONS, CATALOG_OVERVIEW, USER_TASTE,
-        RECORD_TASTE, EDITORIAL_CONTENT) —
+        RECORD_TASTE, FORGET_TASTE, EDITORIAL_CONTENT) —
         your final answer is never a tool call, see FINAL OUTPUT CONTRACT.
         - Answer directly only for casual conversation, emotional reactions, lightweight
           follow-ups, or the rare question WHEN TO ASK calls for.
