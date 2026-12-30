@@ -144,7 +144,8 @@ class ChatContextBuilderTest {
     void chatWithMemoryButNoRecentExchanges_includesSummaryAndHistoryWithNoConversationTurns() {
         ChatRecommendationMemory memory = new ChatRecommendationMemory(chat.getId());
         memory.updateSessionSummary("User is into late-night piano trios.");
-        memory.appendWinners(List.of(new WinnerReference(CatalogItemType.ALBUM, UUID.randomUUID(), "Waltz for Debby", "Bill Evans")));
+        UUID waltzId = UUID.randomUUID();
+        memory.appendWinners(List.of(new WinnerReference(CatalogItemType.ALBUM, waltzId, "Waltz for Debby", "Bill Evans")));
 
         when(chatExchangeRepository.findTop3ByChatIdOrderByCreatedAtDesc(chat.getId())).thenReturn(List.of());
         when(chatRecommendationMemoryRepository.findByChatId(chat.getId())).thenReturn(Optional.of(memory));
@@ -156,7 +157,7 @@ class ChatContextBuilderTest {
         assertThat(developerText).contains("SESSION SUMMARY\nUser is into late-night piano trios.");
         assertThat(developerText).contains(
             "RECOMMENDATION HISTORY\nAlready recommended in this session — avoid these whenever another track fits, and say so when one comes back:\n"
-                + "- \"Waltz for Debby\" — Bill Evans"
+                + "- \"Waltz for Debby\" — Bill Evans (entityId " + waltzId + ")"
         );
     }
 

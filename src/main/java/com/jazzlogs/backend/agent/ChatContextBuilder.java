@@ -183,11 +183,14 @@ public class ChatContextBuilder {
     }
 
     /** One "- name" or "- name — artist" line; omits the artist separator when there isn't one. */
+    /**
+     * One recommended item, with its id: when the user asks about it again
+     * ("tell me more"), the model reads it straight away instead of resolving
+     * its name first.
+     */
     private String formatWinnerLine(WinnerReference winner) {
-        if (winner.primaryArtist() == null) {
-            return "- \"" + winner.name() + "\"";
-        }
-        return "- \"" + winner.name() + "\" — " + winner.primaryArtist();
+        String artist = winner.primaryArtist() == null ? "" : " — " + winner.primaryArtist();
+        return "- \"" + winner.name() + "\"" + artist + " (entityId " + winner.id() + ")";
     }
 
     /** Wraps a role + text into the {@code ResponseInputItem} shape the API expects. */
