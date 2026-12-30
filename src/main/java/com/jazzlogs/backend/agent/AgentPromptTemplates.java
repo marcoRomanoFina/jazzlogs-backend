@@ -154,9 +154,11 @@ public final class AgentPromptTemplates {
         3. Search. Call FIND_TRACKS once, with everything you know: describe the music in
            lookingFor, add the tags that clearly apply, and the scope from step 2 if there
            is one. Set energy, accessibility or moodIntensity only if the user asked for
-           exactly that — they exclude every track not at that level. If nothing good comes
-           back, search again with fewer tags or a different description — do not settle
-           for a weak match.
+           exactly that — they exclude every track not at that level. Add an instrument only
+           when the user names one or wants to hear it: a track must feature every instrument
+           you list, so never infer one from a genre or a mood ("rock" is not electric
+           guitar, "sad" is not piano). If nothing good comes back, search again with fewer
+           tags or a different description — do not settle for a weak match.
         4. Choose. Weigh the candidates: closestPassage shows what each log says nearest to
            the request, matchedTags which tags it really carries. Pick the track that fits
            best — or a few, only if the user asked for several. Always look for something

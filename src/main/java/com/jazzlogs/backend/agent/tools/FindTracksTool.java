@@ -134,7 +134,8 @@ public class FindTracksTool extends JazzTool {
 
         List<TrackCandidate> candidates = trackSearchService.search(criteria, userId);
 
-        return new ToolExecutionResult(writeJson(new Output(buildContent(candidates, criteria), new Metadata(candidates))), true);
+        List<String> absent = candidates.isEmpty() ? trackSearchService.requestedTagsNoLogCarries(criteria) : List.of();
+        return new ToolExecutionResult(writeJson(new Output(buildContent(candidates, criteria, absent), new Metadata(candidates))), true);
     }
 
     /** Parses the model's raw JSON args, rejecting malformed JSON. */
@@ -176,7 +177,12 @@ public class FindTracksTool extends JazzTool {
     }
 
     /** The summary line the model reads first — on an empty result, it says what to try instead of leaving a dead end. */
-    private static String buildContent(List<TrackCandidate> candidates, TrackSearchCriteria criteria) {
+    private static String buildContent(List<TrackCandidate> candidates, TrackSearchCriteria criteria, List<String> absent) {
+        if (!absent.isEmpty()) {
+            return "No tracks matched. No log in the catalog carries " + String.join(", ", absent)
+                + " yet, so drop " + (absent.size() == 1 ? "it" : "them") + " and search again with what is left, "
+                + "or describe what you are looking for instead.";
+        }
         if (candidates.isEmpty() && criteria.onlyRated()) {
             return "Nothing they rated matches. Try without onlyRated, or with fewer filters.";
         }

@@ -3,6 +3,7 @@ package com.jazzlogs.backend.tracksearch;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -36,6 +37,7 @@ import com.jazzlogs.backend.editorial.dto.BlockRequest;
 import com.jazzlogs.backend.editorial.dto.TrackEditorialRequest;
 import com.jazzlogs.backend.embedding.EmbeddingService;
 import com.jazzlogs.backend.graph.GraphService;
+import com.jazzlogs.backend.graph.TagCount;
 import com.jazzlogs.backend.graph.TaggedTrack;
 import com.jazzlogs.backend.graph.VocabularyDimension;
 import com.jazzlogs.backend.listen.ListenService;
@@ -307,6 +309,19 @@ class TrackSearchServiceTest {
         List<TrackCandidate> result = trackSearchService.search(moods(null, MoodVocabulary.RELAXED), userId);
 
         assertThat(result).extracting(TrackCandidate::entityName).containsExactly("Still Here");
+    }
+
+    @Test
+    void requestedTagsNoLogCarries_areTheOnesMissingFromEveryLog() {
+        when(graphService.countTagsAmong(anyCollection())).thenReturn(Map.of(
+            VocabularyDimension.MOOD, List.of(new TagCount("RELAXED", 3))
+        ));
+        TrackSearchCriteria criteria = new TrackSearchCriteria(
+            null, List.of(MoodVocabulary.RELAXED, MoodVocabulary.MELANCHOLIC), null, null, null,
+            null, null, null, null, null, null, null, false
+        );
+
+        assertThat(trackSearchService.requestedTagsNoLogCarries(criteria)).containsExactly("MELANCHOLIC");
     }
 
     @Test

@@ -20,8 +20,10 @@ import com.pgvector.PGvector;
 import com.jazzlogs.backend.editorial.BlockContentCategory;
 import com.jazzlogs.backend.editorial.EditorialBlockRepository;
 import com.jazzlogs.backend.editorial.EditorialBlockRepository.ClosestPassageRow;
+import com.jazzlogs.backend.editorial.TrackEditorialRepository;
 import com.jazzlogs.backend.embedding.EmbeddingService;
 import com.jazzlogs.backend.graph.GraphService;
+import com.jazzlogs.backend.graph.TagCount;
 import com.jazzlogs.backend.graph.TaggedTrack;
 import com.jazzlogs.backend.graph.VocabularyDimension;
 import com.jazzlogs.backend.listen.ListenService;
@@ -91,6 +93,7 @@ public class TrackSearchService {
     private final EmbeddingService embeddingService;
     private final ListenService listenService;
     private final TrackRatingRepository trackRatingRepository;
+    private final TrackEditorialRepository trackEditorialRepository;
 
     /**
      * @param userId who the search is for — to mark what they have listened to and rated, and
@@ -107,6 +110,28 @@ public class TrackSearchService {
             .collect(Collectors.toMap(UserRating::getTrackId, UserRating::getRating));
         List<TrackCandidate> candidates = describe(rank(criteria, ratings), userId, ratings);
         return criteria.artistId() == null ? candidates : withArtistRoles(candidates, criteria.artistId());
+    }
+
+    /**
+     * The requested tags that no logged track carries, as codes. For an empty
+     * result: they are valid vocabulary, but the catalog has nothing with
+     * them yet, so loosening the search one tag at a time can't help — they
+     * have to go. Only worth asking when a search came back empty.
+     */
+    @Transactional(readOnly = true)
+    public List<String> requestedTagsNoLogCarries(TrackSearchCriteria criteria) {
+        if (!criteria.hasTags()) {
+            return List.of();
+        }
+        Map<VocabularyDimension, List<TagCount>> inCatalog = graphService.countTagsAmong(trackEditorialRepository.findAllTrackIds());
+        return criteria.tagCodes().entrySet().stream()
+            .flatMap(requested -> {
+                Set<String> carried = inCatalog.getOrDefault(requested.getKey(), List.of()).stream()
+                    .map(TagCount::code)
+                    .collect(Collectors.toSet());
+                return requested.getValue().stream().filter(code -> !carried.contains(code));
+            })
+            .toList();
     }
 
     // --- ranking: which tracks, in what order, and why ---

@@ -167,6 +167,19 @@ class FindTracksToolTest {
         assertThat(candidate.get("yourRating").asDouble()).isEqualTo(4.5);
     }
 
+    // Valid codes the catalog has nothing with yet: the model is told to drop
+    // them all at once, instead of loosening the search one tag at a time.
+    @Test
+    void noCandidates_namesTheRequestedTagsNoLogCarries() throws Exception {
+        when(trackSearchService.search(any(), any())).thenReturn(List.of());
+        when(trackSearchService.requestedTagsNoLogCarries(any())).thenReturn(List.of("JAZZ_FUSION", "ROCK_BEAT"));
+
+        ToolExecutionResult result = tool.execute(callWith("{\"styles\":[\"JAZZ_FUSION\"],\"rhythms\":[\"ROCK_BEAT\"]}"), USER_ID);
+
+        assertThat(JSON.readTree(result.payload()).get("content").asText())
+            .contains("No log in the catalog carries JAZZ_FUSION, ROCK_BEAT", "drop them");
+    }
+
     @Test
     void onlyRated_isPassedOn_andTheSummarySaysHowTheyAreOrdered() throws Exception {
         when(trackSearchService.search(any(), any())).thenReturn(List.of());
