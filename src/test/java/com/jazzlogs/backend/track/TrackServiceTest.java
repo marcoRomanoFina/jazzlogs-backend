@@ -23,6 +23,7 @@ import jakarta.persistence.EntityManager;
 
 import com.jazzlogs.backend.album.Album;
 import com.jazzlogs.backend.album.AlbumRepository;
+import com.jazzlogs.backend.album.Level;
 import com.jazzlogs.backend.artist.Artist;
 import com.jazzlogs.backend.artist.ArtistRepository;
 import com.jazzlogs.backend.artist.dto.ArtistSummaryDto;
@@ -180,8 +181,8 @@ class TrackServiceTest {
             .thenReturn(new SpotifyTrackData("spotify-track-second", "Second Track", 200000, null, 1, null, albumData));
         when(graphService.getTrackPlacements(album.getId())).thenReturn(List.of(), List.of(new TrackPlacement(UUID.randomUUID(), 1)));
 
-        Track first = trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-first", null, null, null, null, null, null));
-        Track second = trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-second", null, null, null, null, null, null));
+        Track first = trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-first", null, null, null, null, null, null, null));
+        Track second = trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-second", null, null, null, null, null, null, null));
 
         verify(graphService).addTrackToAlbum(album.getId(), first.getId(), 1);
         verify(graphService).addTrackToAlbum(album.getId(), second.getId(), 2);
@@ -201,15 +202,46 @@ class TrackServiceTest {
         when(spotifyCatalogService.fetchTrack("spotify-track-update"))
             .thenReturn(new SpotifyTrackData("spotify-track-update", "Original Name", 200000, null, 1, null, albumData));
         when(graphService.getTrackPlacements(album.getId())).thenReturn(List.of());
-        trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-update", null, null, null, null, null, null));
+        trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-update", null, null, null, null, null, null, null));
 
         // Re-post the same track — a metadata refresh, not a new upload.
         when(spotifyCatalogService.fetchTrack("spotify-track-update"))
             .thenReturn(new SpotifyTrackData("spotify-track-update", "Renamed", 200000, null, 1, null, albumData));
-        trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-update", null, null, null, null, null, null));
+        trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-update", null, null, null, null, null, null, null));
 
         verify(graphService, times(1)).addTrackToAlbum(any(), any(), any(Integer.class));
         assertThat(albumRepository.findById(album.getId()).orElseThrow().getTotalTracks()).isEqualTo(1);
+    }
+
+    @Test
+    void createOrUpdateTrack_nameInTheRequest_winsOverSpotifys_andSurvivesARepost() {
+        Artist artist = artistRepository.save(new Artist("Name Test Artist", "spotify-artist-name", null, null));
+        albumRepository.save(new Album(List.of(artist), "Name Test Album", "spotify-album-name", null, null, 2024, 0));
+        SpotifyTrackArtistData artistData = new SpotifyTrackArtistData("spotify-artist-name", "Name Test Artist", null);
+        SpotifyTrackAlbumData albumData = new SpotifyTrackAlbumData(
+            "spotify-album-name", "Name Test Album", null, null, 2024, List.of(artistData)
+        );
+        when(spotifyCatalogService.fetchTrack("spotify-track-name"))
+            .thenReturn(new SpotifyTrackData("spotify-track-name", "Empty Pockets - Remastered 2007", 200000, null, 1, null, albumData));
+        when(graphService.getTrackPlacements(any())).thenReturn(List.of());
+
+        Track created = trackService.createOrUpdateTrack(
+            new CreateTrackRequest("spotify-track-name", "Empty Pockets", null, null, null, null, null, null)
+        );
+        assertThat(created.getName()).isEqualTo("Empty Pockets");
+
+        // Re-posted without a name, e.g. to change a level: the curated title stays.
+        Track reposted = trackService.createOrUpdateTrack(
+            new CreateTrackRequest("spotify-track-name", null, null, Level.HIGH, null, null, null, null)
+        );
+        assertThat(reposted.getName()).isEqualTo("Empty Pockets");
+
+        // Re-posted with a name: renamed, in the graph too.
+        Track renamed = trackService.createOrUpdateTrack(
+            new CreateTrackRequest("spotify-track-name", "Empty Pockets (Take 2)", null, null, null, null, null, null)
+        );
+        assertThat(renamed.getName()).isEqualTo("Empty Pockets (Take 2)");
+        verify(graphService).syncTrackNode(renamed.getId(), "Empty Pockets (Take 2)");
     }
 
     @Test
@@ -227,7 +259,7 @@ class TrackServiceTest {
             .thenReturn(new SpotifyArtistData("spotify-artist-new", "Brand New Artist", "http://open.spotify.com/artist/new", "http://img.example/artist.jpg"));
         when(graphService.getTrackPlacements(any())).thenReturn(List.of());
 
-        Track track = trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-new", null, null, null, null, null, null));
+        Track track = trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-new", null, null, null, null, null, null, null));
 
         Album album = track.getAlbum();
         assertThat(album.getSpotifyAlbumId()).isEqualTo("spotify-album-new");
@@ -253,8 +285,8 @@ class TrackServiceTest {
             .thenReturn(new SpotifyArtistData("spotify-artist-shared", "Shared Artist", null, null));
         when(graphService.getTrackPlacements(any())).thenReturn(List.of(), List.of(new TrackPlacement(UUID.randomUUID(), 1)));
 
-        Track first = trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-shared-1", null, null, null, null, null, null));
-        Track second = trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-shared-2", null, null, null, null, null, null));
+        Track first = trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-shared-1", null, null, null, null, null, null, null));
+        Track second = trackService.createOrUpdateTrack(new CreateTrackRequest("spotify-track-shared-2", null, null, null, null, null, null, null));
 
         assertThat(second.getAlbum().getId()).isEqualTo(first.getAlbum().getId());
         assertThat(second.getAlbum().getPrimaryArtist().getId()).isEqualTo(first.getAlbum().getPrimaryArtist().getId());
