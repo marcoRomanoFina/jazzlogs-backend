@@ -102,6 +102,14 @@ class ChatContextBuilderTest {
         assertThat(developerText).doesNotContain("Buenos_Aires").doesNotContain("User timezone");
     }
 
+    // The email fallback reads like a username ("test"), not a name to greet a friend by.
+    @Test
+    void runtimeContext_withNoDisplayNameSet_saysSo_insteadOfUsingTheEmail() {
+        String developerText = textOf(builder.buildInput(chat, "Hi", null).get(0));
+
+        assertThat(developerText).contains("User display name: not set").doesNotContain("User display name: test");
+    }
+
     @Test
     void runtimeContext_saysTheTimeIsUnknown_ratherThanShowingAnotherZonesClock() {
         when(chatExchangeRepository.findTop3ByChatIdOrderByCreatedAtDesc(chat.getId())).thenReturn(List.of());

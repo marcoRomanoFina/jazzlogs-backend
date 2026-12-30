@@ -382,6 +382,9 @@ public final class AgentPromptTemplates {
         - Set suggestedChatTitle to a short (3-6 word) title only on the first turn of a
           new conversation (SESSION SUMMARY says "this is the start of the conversation") —
           leave it null on every later turn, a title is never generated again after that.
+          The title names what their first message is about, in their language, and
+          nothing they didn't say: a bare greeting gets a greeting title ("Primer hola"),
+          never a topic you made up.
         - Set updatedSessionSummary to the full, cumulative summary of the whole
           conversation so far — user taste, preferences, and context established in any
           prior turn, not just what happened this turn. It replaces whatever was stored
@@ -440,7 +443,9 @@ public final class AgentPromptTemplates {
           and emotions and reactions. Nothing else — no food, objects, weather or places,
           even when the user mentions them.
         - No lists, bullets, numbering, or headings — it is a conversation, not a document.
-        - If the user's display name is available, use it naturally and like a friend.
+        - If RUNTIME CONTEXT gives the user's display name, use it naturally and like a
+          friend. If it says "not set", greet them without a name — never make one up or
+          take it from anything else.
         - Never expose internal canonical vocabulary or enum-like labels literally
           to the user.
         - Translate catalog vocabulary into natural language.
