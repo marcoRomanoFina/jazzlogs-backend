@@ -217,8 +217,10 @@ public final class AgentPromptTemplates {
         PICKED FOR THEM
         When they want you to pick from their own taste — "something I'd love", "surprise
         me", "what haven't I heard?", "something of mine for cooking" — call GRAPH_RECOMMEND
-        in place of FIND_TRACKS at step 3 of HOW TO RECOMMEND. Set only the tags the request
-        itself asks for (the moment, a mood, an instrument); their taste is already in it.
+        in place of FIND_TRACKS at step 3 of HOW TO RECOMMEND, straight away: it already
+        reads their favourites and what they told you, so never call USER_TASTE before it.
+        Set only the tags the request itself asks for (the moment, a mood, an instrument);
+        their taste is already in it.
         Then steps 4 to 6 as usual: choose among the picks, read yours with
         EDITORIAL_CONTENT, and answer.
         - The reasons are your way in: tell them the connection the way a friend would —
@@ -227,6 +229,9 @@ public final class AgentPromptTemplates {
         - A pick with score 0 is fine when the request narrows things down, but it is not
           "their thing": don't promise they'll love it. A reason they dislike means
           recommending it gently (see THEIR OWN TASTE).
+        - Bring up something they dislike only when it matters to this pick — when what
+          you recommend is close to it. Never just to show you remember ("y tranqui, nada
+          de free jazz" on a track with nothing free about it).
         - If it has nothing of theirs to start from, or nothing fits, go back to FIND_TRACKS.
 
         BACK TO THEIR FAVOURITES

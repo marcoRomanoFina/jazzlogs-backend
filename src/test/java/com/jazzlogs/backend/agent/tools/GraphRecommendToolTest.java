@@ -23,7 +23,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 import com.jazzlogs.backend.agent.ToolCallRequest;
 import com.jazzlogs.backend.agent.ToolExecutionResult;
+import com.jazzlogs.backend.agent.tools.TasteRecommender.Reason;
+import com.jazzlogs.backend.agent.tools.TasteRecommender.Recommendation;
 import com.jazzlogs.backend.agent.tools.TasteRecommender.Recommendations;
+import com.jazzlogs.backend.agent.tools.TasteRecommender.Seed;
 import com.jazzlogs.backend.graph.VocabularyDimension;
 
 // The ranking is TasteRecommenderTest's job — here it is a mock, and these
@@ -47,7 +50,7 @@ class GraphRecommendToolTest {
     @Test
     @SuppressWarnings("unchecked")
     void requestTags_narrowTheChattingUsersPicks() {
-        when(tasteRecommender.recommend(eq(USER_ID), any())).thenReturn(new Recommendations(true, List.of()));
+        when(tasteRecommender.recommend(eq(USER_ID), any())).thenReturn(new Recommendations(true, List.of(), List.of()));
 
         tool.execute(call("{\"contexts\":[\"MORNING_COFFEE\"]}"), USER_ID);
 
@@ -57,9 +60,25 @@ class GraphRecommendToolTest {
         assertThat(required.getValue().get(VocabularyDimension.MOOD)).isEmpty();
     }
 
+    // The weight is already in the score: it stays out of what the model reads.
+    @Test
+    void picks_reachTheModelWithoutWeights() {
+        UUID trackId = UUID.randomUUID();
+        when(tasteRecommender.recommend(eq(USER_ID), any())).thenReturn(new Recommendations(true,
+            List.of(new Seed("Maiden Voyage", "they rated it 5")),
+            List.of(new Recommendation(trackId, "Empty Pockets", 3.0,
+                List.of(new Reason("SHARED_MUSICIAN", "Herbie Hancock", "Maiden Voyage", UUID.randomUUID(), 3.0))))));
+
+        ToolExecutionResult result = tool.execute(call("{}"), USER_ID);
+
+        assertThat(result.payload())
+            .contains("\"seeds\":[{\"name\":\"Maiden Voyage\",\"why\":\"they rated it 5\"}]", "\"via\":\"Maiden Voyage\"")
+            .doesNotContain("weight", "viaTrackId");
+    }
+
     @Test
     void noTasteYet_pointsToFindTracks() {
-        when(tasteRecommender.recommend(eq(USER_ID), any())).thenReturn(new Recommendations(false, List.of()));
+        when(tasteRecommender.recommend(eq(USER_ID), any())).thenReturn(new Recommendations(false, List.of(), List.of()));
 
         ToolExecutionResult result = tool.execute(call("{}"), USER_ID);
 

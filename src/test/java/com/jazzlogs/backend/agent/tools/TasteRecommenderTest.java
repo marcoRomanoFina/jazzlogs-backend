@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.jazzlogs.backend.agent.tools.TasteRecommender.Reason;
 import com.jazzlogs.backend.agent.tools.TasteRecommender.Recommendation;
 import com.jazzlogs.backend.agent.tools.TasteRecommender.Recommendations;
+import com.jazzlogs.backend.agent.tools.TasteRecommender.Seed;
 import com.jazzlogs.backend.editorial.TrackEditorialRepository;
 import com.jazzlogs.backend.graph.GraphService;
 import com.jazzlogs.backend.graph.LearnedTaste;
@@ -107,12 +109,15 @@ class TasteRecommenderTest {
                 List.of(), List.of(), List.of())
         ));
 
-        List<Recommendation> picks = recommender.recommend(USER_ID, Map.of()).picks();
+        Recommendations result = recommender.recommend(USER_ID, Map.of());
+        List<Recommendation> picks = result.picks();
 
         assertThat(picks).extracting(Recommendation::entityName).containsExactly("Same Pianist", "Tag Only");
         Reason reason = picks.get(0).reasons().get(0);
         assertThat(reason.kind()).isEqualTo("SHARED_MUSICIAN");
-        assertThat(reason.via()).isEqualTo("Maiden Voyage — they rated it 5");
+        assertThat(reason.via()).isEqualTo("Maiden Voyage");
+        // Why it is theirs is said once, not on every reason.
+        assertThat(result.seeds()).containsExactly(new Seed("Maiden Voyage", "they rated it 5"));
     }
 
     @Test
@@ -125,7 +130,7 @@ class TasteRecommenderTest {
         TasteConnections c = connections(FRESH, "Mixed", List.of(), List.of(),
             List.of(new Artist(artistId, "Ornette Coleman")), List.of(new Tag(TasteTargetType.STYLE, "FREE_JAZZ", "Free Jazz")));
 
-        Recommendation pick = TasteRecommender.score(c, learned, Map.of(), false, java.util.Set.of());
+        Recommendation pick = TasteRecommender.score(c, learned, false, Set.of(), ANY_TAG_IS_RARE);
 
         assertThat(pick.score()).isEqualTo(TasteRecommender.LIKED_ARTIST - TasteRecommender.LIKED_TAG);
         assertThat(pick.reasons()).extracting(Reason::kind).containsExactly("DISLIKED_STYLE", "LIKED_ARTIST");
@@ -137,10 +142,39 @@ class TasteRecommenderTest {
         TasteConnections c = connections(FRESH, "Coffee", List.of(),
             List.of(sharedTag(TasteTargetType.CONTEXT, "MORNING_COFFEE", "Morning Coffee")), List.of(), List.of());
 
-        Recommendation pick = TasteRecommender.score(c, List.of(), Map.of(), false, java.util.Set.of("CONTEXT:MORNING_COFFEE"));
+        Recommendation pick = TasteRecommender.score(c, List.of(), false, Set.of("CONTEXT:MORNING_COFFEE"), ANY_TAG_IS_RARE);
 
         assertThat(pick.score()).isZero();
         assertThat(pick.reasons()).isEmpty();
+    }
+
+    // Hard bop on nearly every log says little about taste; a mood two logs carry says a lot.
+    @Test
+    void aTagNearlyEveryLogCarries_addsAlmostNothing() {
+        TasteConnections c = connections(FRESH, "Common", List.of(),
+            List.of(sharedTag(TasteTargetType.STYLE, "HARD_BOP", "Hard Bop")), List.of(), List.of());
+
+        Recommendation pick = TasteRecommender.score(c, List.of(), false, Set.of(),
+            key -> TasteRecommender.rarity(14, 19));
+
+        assertThat(pick.score()).isLessThan(0.2);
+    }
+
+    @Test
+    void aPileOfSharedTags_neverOutweighsOneSharedMusician() {
+        List<SharedTag> manyMoods = List.of(
+            sharedTag(TasteTargetType.MOOD, "WARM", "Warm"), sharedTag(TasteTargetType.MOOD, "ELEGANT", "Elegant"),
+            sharedTag(TasteTargetType.MOOD, "UPLIFTING", "Uplifting"), sharedTag(TasteTargetType.MOOD, "CONFIDENT", "Confident"),
+            sharedTag(TasteTargetType.STYLE, "HARD_BOP", "Hard Bop")
+        );
+        TasteConnections moods = connections(FRESH, "Moods", List.of(), manyMoods, List.of(), List.of());
+        TasteConnections pianist = connections(UUID.randomUUID(), "Pianist",
+            List.of(new SharedMusician(UUID.randomUUID(), "Herbie Hancock", FAVOURITE, "Maiden Voyage")), List.of(), List.of(), List.of());
+
+        double moodsScore = TasteRecommender.score(moods, List.of(), false, Set.of(), ANY_TAG_IS_RARE).score();
+        double pianistScore = TasteRecommender.score(pianist, List.of(), false, Set.of(), ANY_TAG_IS_RARE).score();
+
+        assertThat(moodsScore).isEqualTo(TasteRecommender.SHARED_TAGS_CAP).isLessThan(pianistScore);
     }
 
     @Test
@@ -153,8 +187,11 @@ class TasteRecommenderTest {
 
         recommender.recommend(USER_ID, request);
 
-        verify(graphService).findTasteConnections(List.of(FRESH), java.util.Set.of(), request);
+        verify(graphService).findTasteConnections(List.of(FRESH), Set.of(), request);
     }
+
+    /** Every tag as rare as can be, so a test about something else gets full weights. */
+    private static final java.util.function.ToDoubleFunction<String> ANY_TAG_IS_RARE = key -> 1.0;
 
     private static TasteConnections connections(
         UUID id, String name, List<SharedMusician> musicians, List<SharedTag> sharedTags, List<Artist> artists, List<Tag> tags

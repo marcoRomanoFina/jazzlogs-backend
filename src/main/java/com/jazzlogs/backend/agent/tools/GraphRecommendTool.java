@@ -54,10 +54,11 @@ public class GraphRecommendTool extends JazzTool {
                 + "you they like. Call it when they want something picked for them (\"something I'd love\", "
                 + "\"surprise me\", \"something for me for cooking\"). The tags are optional and narrow the "
                 + "picks to what the request asks for — only tracks carrying at least one of the codes in "
-                + "each dimension you set; leave them out when they just want something for them. Returns "
-                + "up to 5 picks, best first, each with a score and the reasons behind it: shared musicians "
-                + "and tags with a track they love (via names it and why they love it), things they told "
-                + "you they like, and anything on it they dislike. A score of 0 means no connection to their "
+                + "each dimension you set; leave them out when they just want something for them. It "
+                + "already reads their taste, so never call USER_TASTE first. Returns up to 3 picks, best "
+                + "first, each with a score and its strongest reasons: musicians and tags it shares with a "
+                + "track they love (via names that track; seeds says why it is theirs), things they told you "
+                + "they like, and anything on it they dislike. A score of 0 means no connection to their "
                 + "taste. hasTaste is false when there is nothing of theirs to start from.",
             "Finding what you'll love"
         );
