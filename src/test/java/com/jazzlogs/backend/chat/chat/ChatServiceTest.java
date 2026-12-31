@@ -44,7 +44,7 @@ class ChatServiceTest {
     @Test
     void createChat_neverTouchesTheDatabase_untilItsFirstExchangeIsPersisted() {
         UUID userId = UUID.randomUUID();
-        User user = new User(UUID.randomUUID(), "test@example.com");
+        User user = new User("user_" + UUID.randomUUID(), "test@example.com");
         ReflectionTestUtils.setField(user, "id", userId);
 
         Chat chat = service.createChat(user);
@@ -93,7 +93,7 @@ class ChatServiceTest {
     }
 
     private static Chat chatOwnedBy(UUID ownerId) {
-        User owner = new User(UUID.randomUUID(), "owner@example.com");
+        User owner = new User("user_" + UUID.randomUUID(), "owner@example.com");
         ReflectionTestUtils.setField(owner, "id", ownerId);
         return new Chat(owner, null);
     }

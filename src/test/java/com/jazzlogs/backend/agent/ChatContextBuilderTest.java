@@ -57,7 +57,7 @@ class ChatContextBuilderTest {
     @BeforeEach
     void setUp() {
         builder = new ChatContextBuilder(chatExchangeRepository, chatRecommendationMemoryRepository, new VocabularyProvider());
-        User user = new User(UUID.randomUUID(), "test@example.com");
+        User user = new User("user_" + UUID.randomUUID(), "test@example.com");
         chat = new Chat(user, null);
         ReflectionTestUtils.setField(chat, "id", UUID.randomUUID());
     }
@@ -82,7 +82,7 @@ class ChatContextBuilderTest {
     /** Prompt caching keys on the unchanged prefix — see the ordering comment in buildInput. */
     @Test
     void developerMessage_putsEverythingSharedAcrossChatsBeforeAnythingThatVaries() {
-        User user = new User(UUID.randomUUID(), "test@example.com");
+        User user = new User("user_" + UUID.randomUUID(), "test@example.com");
         String one = textOf(builder.buildInput(new Chat(user, null), "Hi", "UTC").get(0));
         String another = textOf(builder.buildInput(new Chat(user, null), "Hola", "America/Argentina/Buenos_Aires").get(0));
 
@@ -124,7 +124,7 @@ class ChatContextBuilderTest {
     // its first exchange — so chat.getId() is null the whole time this runs.
     @Test
     void brandNewChatWithNoIdYet_skipsBothRepositoriesEntirely() {
-        User user = new User(UUID.randomUUID(), "test@example.com");
+        User user = new User("user_" + UUID.randomUUID(), "test@example.com");
         Chat newChat = new Chat(user, null);
 
         List<ResponseInputItem> input = builder.buildInput(newChat, "What should I listen to tonight?", null);

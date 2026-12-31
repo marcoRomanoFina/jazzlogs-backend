@@ -14,7 +14,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import com.jazzlogs.backend.security.SupabaseJwtAuthenticationConverter;
+import com.jazzlogs.backend.security.AuthJwtAuthenticationConverter;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,7 +27,7 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins}")
     private String allowedOrigins;
 
-    private final SupabaseJwtAuthenticationConverter jwtAuthenticationConverter;
+    private final AuthJwtAuthenticationConverter jwtAuthenticationConverter;
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {

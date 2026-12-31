@@ -11,7 +11,7 @@ This is a from-scratch rewrite of [jazzlogs](https://github.com/marcoRomanoFina/
 - **Java 21 / Spring Boot 4** — REST API, validation, security
 - **PostgreSQL** — primary data store, source of truth for every write
 - **Neo4j** — recommendation graph, built from listening history and catalog relationships (artists, styles, moods, similar albums)
-- **Supabase Auth** — JWT-based authentication; the backend only validates tokens against Supabase's JWKS, it never issues or stores credentials
+- **Clerk** — authentication; the backend only validates the tokens Clerk issues (signature against its JWKS, issuer and authorized party), it never issues or stores credentials. Roles live in our own Postgres
 - **Spotify Web API** — catalog metadata lookup (album art, track durations, etc.)
 - **OpenAI API + pgvector** — embeddings for editorial content, stored directly in Postgres
 - **JUnit 5 / AssertJ / Mockito** — testing, including full-context integration tests against an in-memory H2 database
@@ -37,7 +37,7 @@ A few decisions that shaped most of the codebase:
 
 ## Endpoints
 
-All routes except `/public/**` require a `Authorization: Bearer <supabase-jwt>` header. Routes marked **admin** additionally require the `ADMIN` role.
+All routes except `/public/**` require a `Authorization: Bearer <clerk-jwt>` header. Routes marked **admin** additionally require the `ADMIN` role.
 
 **Catalog**
 | Method | Path | Notes |
@@ -146,7 +146,9 @@ list and defaults):
 
 | Variable | Required | Notes |
 |---|---|---|
-| `SUPABASE_JWKS_URI` | yes | JWKS endpoint used to validate incoming JWTs |
+| `AUTH_JWKS_URI` | yes | Clerk's JWKS endpoint (`<frontend-api>/.well-known/jwks.json`), used to verify incoming JWTs |
+| `AUTH_ISSUER` | yes | Clerk's Frontend API URL; a token from any other issuer is rejected |
+| `AUTH_AUTHORIZED_PARTIES` | no | Comma-separated frontend origins a token may be issued for (`azp`); default `http://localhost:3000` |
 | `DATABASE_URL` / `DATABASE_USERNAME` / `DATABASE_PASSWORD` | no | defaults to the local compose stack (`localhost:5433`, `postgres`/`postgres`); point these at your production Postgres instead to use that |
 | `NEO4J_URI` / `NEO4J_USERNAME` / `NEO4J_PASSWORD` | password only | defaults to `bolt://localhost:7687` (the local compose stack) |
 | `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` | no | defaults to `minioadmin`/a dev-only password; console at `localhost:9001` |

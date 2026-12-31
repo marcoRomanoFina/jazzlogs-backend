@@ -26,8 +26,9 @@ public class User {
     @GeneratedValue
     private UUID id;
 
-    @Column(name = "supabase_user_id", nullable = false, unique = true)
-    private UUID supabaseUserId;
+    /** The user's id at the auth provider (Clerk) — the token's subject. */
+    @Column(name = "auth_user_id", nullable = false, unique = true)
+    private String authUserId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -53,8 +54,8 @@ public class User {
 
     private Instant lastLoginAt;
 
-    public User(UUID supabaseUserId, String email) {
-        this.supabaseUserId = supabaseUserId;
+    public User(String authUserId, String email) {
+        this.authUserId = authUserId;
         this.email = email;
         this.role = UserRole.USER;
         this.status = UserStatus.ACTIVE;

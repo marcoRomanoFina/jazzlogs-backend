@@ -1,7 +1,6 @@
 package com.jazzlogs.backend.security;
 
 import java.util.List;
-import java.util.UUID;
 
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
@@ -16,23 +15,22 @@ import com.jazzlogs.backend.user.UserRepository;
 import lombok.AllArgsConstructor;
 
 /**
- * Maps a validated Supabase JWT to Spring Security authorities based on the
- * role stored in our own Postgres User row (Supabase has no notion of it).
- * A JWT for a supabase_user_id that hasn't hit the app yet gets no authorities
+ * Maps a validated auth provider (Clerk) JWT to Spring Security authorities
+ * based on the role stored in our own Postgres User row — the provider only
+ * says who the user is, never what they may do.
+ * A JWT for an auth_user_id that hasn't hit the app yet gets no authorities
  * — the User row gets created on first request (see UserService), and until
  * then it simply can't pass any role-gated endpoint.
  */
 @Component
 @AllArgsConstructor
-public class SupabaseJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
+public class AuthJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
     private final UserRepository userRepository;
 
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
-        UUID supabaseUserId = UUID.fromString(jwt.getSubject());
-
-        List<GrantedAuthority> authorities = userRepository.findBySupabaseUserId(supabaseUserId)
+        List<GrantedAuthority> authorities = userRepository.findByAuthUserId(jwt.getSubject())
             .<List<GrantedAuthority>>map(user -> List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())))
             .orElseGet(List::of);
 

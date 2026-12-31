@@ -51,7 +51,7 @@ class MessageLimitServiceTest {
 
     @BeforeEach
     void setUp() {
-        user = userRepository.save(new User(UUID.randomUUID(), "limit-test@example.com"));
+        user = userRepository.save(new User("user_" + UUID.randomUUID(), "limit-test@example.com"));
     }
 
     @AfterEach

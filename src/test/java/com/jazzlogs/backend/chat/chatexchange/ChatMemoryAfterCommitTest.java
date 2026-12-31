@@ -49,7 +49,7 @@ class ChatMemoryAfterCommitTest {
 
     @Test
     void aBrandNewChatsFirstTurn_isRemembered() throws InterruptedException {
-        user = userRepository.save(new User(UUID.randomUUID(), "memory-commit-" + UUID.randomUUID() + "@example.com"));
+        user = userRepository.save(new User("user_" + UUID.randomUUID(), "memory-commit-" + UUID.randomUUID() + "@example.com"));
         Chat brandNew = new Chat(user, null);
 
         chatId = chatExchangeService.persist(brandNew, "Hi", "Hello!", null, "First hello", "They said hi.").chatId();

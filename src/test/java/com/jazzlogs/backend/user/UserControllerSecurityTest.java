@@ -19,10 +19,10 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.jazzlogs.backend.config.SecurityConfig;
 import com.jazzlogs.backend.graph.GraphWriteException;
-import com.jazzlogs.backend.security.SupabaseJwtAuthenticationConverter;
+import com.jazzlogs.backend.security.AuthJwtAuthenticationConverter;
 
 @WebMvcTest(UserController.class)
-@Import({SecurityConfig.class, SupabaseJwtAuthenticationConverter.class})
+@Import({SecurityConfig.class, AuthJwtAuthenticationConverter.class})
 @TestPropertySource(properties = {
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=https://example.invalid/.well-known/jwks.json",
     "app.cors.allowed-origins=http://localhost:3000"
@@ -52,7 +52,7 @@ class UserControllerSecurityTest {
 
     @Test
     void meWithValidJwtReturns200() throws Exception {
-        User user = new User(UUID.randomUUID(), "test@example.com");
+        User user = new User("user_" + UUID.randomUUID(), "test@example.com");
 
         when(userService.resolveFromJwt(any(Jwt.class))).thenReturn(user);
 

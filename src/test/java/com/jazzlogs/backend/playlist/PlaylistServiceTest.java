@@ -369,7 +369,7 @@ class PlaylistServiceTest {
     @Test
     void getCatalogue_marksLikedByCurrentUserAndAttachesBatchedTags() {
         UUID playlistId = persistPlaylist("Tagged Standard For Catalogue", PlaylistType.STANDARD, true);
-        User user = userRepository.save(new User(UUID.randomUUID(), "catalogue-test-" + UUID.randomUUID() + "@example.com"));
+        User user = userRepository.save(new User("user_" + UUID.randomUUID(), "catalogue-test-" + UUID.randomUUID() + "@example.com"));
         likeService.addLike(user.getId(), LikeableEntityType.PLAYLIST, playlistId);
         when(graphService.getPlaylistStylesBatch(any())).thenReturn(Map.of(playlistId, List.of(new VocabularyTag("SWING", "Swing"))));
 
@@ -476,7 +476,7 @@ class PlaylistServiceTest {
     @Test
     void delete_removesLikesListensAndSavedItems() {
         UUID playlistId = persistPlaylist("delete-cross-refs");
-        User user = userRepository.save(new User(UUID.randomUUID(), "delete-test-" + UUID.randomUUID() + "@example.com"));
+        User user = userRepository.save(new User("user_" + UUID.randomUUID(), "delete-test-" + UUID.randomUUID() + "@example.com"));
         likeService.addLike(user.getId(), LikeableEntityType.PLAYLIST, playlistId);
         listenService.markPlaylistListened(user.getId(), playlistId);
         savedItemService.save(user.getId(), SaveableEntityType.PLAYLIST, playlistId);
@@ -500,8 +500,8 @@ class PlaylistServiceTest {
         Track track = persistTrack(persistAlbum(persistArtist()), "Track A");
         playlistService.addTrack(playlistId, track.getId(), "Track Entry", "curator note");
 
-        User viewer = userRepository.save(new User(UUID.randomUUID(), "notes-viewer-" + UUID.randomUUID() + "@example.com"));
-        User otherUser = userRepository.save(new User(UUID.randomUUID(), "notes-other-" + UUID.randomUUID() + "@example.com"));
+        User viewer = userRepository.save(new User("user_" + UUID.randomUUID(), "notes-viewer-" + UUID.randomUUID() + "@example.com"));
+        User otherUser = userRepository.save(new User("user_" + UUID.randomUUID(), "notes-other-" + UUID.randomUUID() + "@example.com"));
 
         int notesLeftByViewer = NoteService.MAX_MY_NOTES_PER_TRACK_IN_PLAYLIST_DETAIL + 2;
         for (int i = 0; i < notesLeftByViewer; i++) {

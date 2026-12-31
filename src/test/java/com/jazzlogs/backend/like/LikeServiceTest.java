@@ -92,7 +92,7 @@ class LikeServiceTest {
     }
 
     private User persistUser() {
-        return userRepository.save(new User(UUID.randomUUID(), "liker-" + UUID.randomUUID() + "@example.com"));
+        return userRepository.save(new User("user_" + UUID.randomUUID(), "liker-" + UUID.randomUUID() + "@example.com"));
     }
 
     private Note persistNote() {
