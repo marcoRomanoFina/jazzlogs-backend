@@ -121,9 +121,9 @@ public class ChatContextBuilder {
     }
 
     /**
-     * Renders the user's current local date and time and display name — the
-     * one they set, never the email fallback, which reads like a username, not
-     * a name to greet a friend by. No chat
+     * Renders the user's current local date and time and the name to greet
+     * them by: their first name, else their username, never the email fallback.
+     * No chat
      * id: nothing the model does takes one. The zone itself is never shown — the model only needs the moment,
      * already converted — and a missing/invalid zone renders the time as
      * unknown rather than falling back to some other zone's clock: the hour
@@ -134,15 +134,14 @@ public class ChatContextBuilder {
         String localTime = resolveZone(timezone)
             .map(zone -> ZonedDateTime.now(zone).format(RUNTIME_DATETIME_FORMAT))
             .orElse("unknown");
-        String setName = chat.getUser().getDisplayName();
-        String displayName = setName == null || setName.isBlank() ? "not set" : setName;
+        String name = chat.getUser().nameToGreet();
 
         return """
             RUNTIME CONTEXT
             Current local date and time for the user: %s
-            User display name: %s""".formatted(
+            User name: %s""".formatted(
             localTime,
-            displayName
+            name == null ? "not set" : name
         );
     }
 

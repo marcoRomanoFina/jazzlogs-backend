@@ -185,7 +185,7 @@ class UserTasteReaderTest {
     }
 
     private User persistUser() {
-        return userRepository.save(new User(UUID.randomUUID(), "taste-" + UUID.randomUUID() + "@example.com"));
+        return userRepository.save(new User("user_" + UUID.randomUUID(), "taste-" + UUID.randomUUID() + "@example.com"));
     }
 
     // Log numbers are unique, and these run alongside the real catalogue's.

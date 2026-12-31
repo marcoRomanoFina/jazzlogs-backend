@@ -150,8 +150,8 @@ public class ChatController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Resolves the internal domain user id (users.id), not the raw Supabase
-     subject — bridges Supabase identity to the app's own user record.**/
+    /** Resolves the internal domain user id (users.id), not the raw auth
+     provider subject — bridges the Clerk identity to the app's own user record.**/
     private UUID currentUserId(Jwt jwt) {
         return userService.resolveFromJwt(jwt).getId();
     }

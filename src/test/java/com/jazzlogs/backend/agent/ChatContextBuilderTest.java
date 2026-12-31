@@ -57,7 +57,7 @@ class ChatContextBuilderTest {
     @BeforeEach
     void setUp() {
         builder = new ChatContextBuilder(chatExchangeRepository, chatRecommendationMemoryRepository, new VocabularyProvider());
-        User user = new User(UUID.randomUUID(), "test@example.com");
+        User user = new User("user_" + UUID.randomUUID(), "test@example.com");
         chat = new Chat(user, null);
         ReflectionTestUtils.setField(chat, "id", UUID.randomUUID());
     }
@@ -82,7 +82,7 @@ class ChatContextBuilderTest {
     /** Prompt caching keys on the unchanged prefix — see the ordering comment in buildInput. */
     @Test
     void developerMessage_putsEverythingSharedAcrossChatsBeforeAnythingThatVaries() {
-        User user = new User(UUID.randomUUID(), "test@example.com");
+        User user = new User("user_" + UUID.randomUUID(), "test@example.com");
         String one = textOf(builder.buildInput(new Chat(user, null), "Hi", "UTC").get(0));
         String another = textOf(builder.buildInput(new Chat(user, null), "Hola", "America/Argentina/Buenos_Aires").get(0));
 
@@ -102,12 +102,26 @@ class ChatContextBuilderTest {
         assertThat(developerText).doesNotContain("Buenos_Aires").doesNotContain("User timezone");
     }
 
-    // The email fallback reads like a username ("test"), not a name to greet a friend by.
+    // The email fallback ("test") is not a name to greet a friend by.
     @Test
-    void runtimeContext_withNoDisplayNameSet_saysSo_insteadOfUsingTheEmail() {
+    void runtimeContext_withNoNameAtAll_saysSo_insteadOfUsingTheEmail() {
         String developerText = textOf(builder.buildInput(chat, "Hi", null).get(0));
 
-        assertThat(developerText).contains("User display name: not set").doesNotContain("User display name: test");
+        assertThat(developerText).contains("User name: not set").doesNotContain("User name: test");
+    }
+
+    @Test
+    void runtimeContext_greetsByFirstName_overTheUsername() {
+        chat.getUser().recordLogin("test@example.com", "marcorf", "Marco");
+
+        assertThat(textOf(builder.buildInput(chat, "Hi", null).get(0))).contains("User name: Marco\n");
+    }
+
+    @Test
+    void runtimeContext_withNoFirstName_fallsBackToTheUsername() {
+        chat.getUser().recordLogin("test@example.com", "marcorf", null);
+
+        assertThat(textOf(builder.buildInput(chat, "Hi", null).get(0))).contains("User name: marcorf\n");
     }
 
     @Test
@@ -124,7 +138,7 @@ class ChatContextBuilderTest {
     // its first exchange — so chat.getId() is null the whole time this runs.
     @Test
     void brandNewChatWithNoIdYet_skipsBothRepositoriesEntirely() {
-        User user = new User(UUID.randomUUID(), "test@example.com");
+        User user = new User("user_" + UUID.randomUUID(), "test@example.com");
         Chat newChat = new Chat(user, null);
 
         List<ResponseInputItem> input = builder.buildInput(newChat, "What should I listen to tonight?", null);

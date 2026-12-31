@@ -46,7 +46,7 @@ class AgentTelemetryTest {
         });
 
         chatId = UUID.randomUUID();
-        chat = new Chat(new User(UUID.randomUUID(), "test@example.com"), null);
+        chat = new Chat(new User("user_" + UUID.randomUUID(), "test@example.com"), null);
         ReflectionTestUtils.setField(chat, "id", chatId);
     }
 

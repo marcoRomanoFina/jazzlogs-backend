@@ -115,7 +115,7 @@ class ListenServiceTest {
     }
 
     private User persistUser() {
-        return userRepository.save(new User(UUID.randomUUID(), "test-" + UUID.randomUUID() + "@example.com"));
+        return userRepository.save(new User("user_" + UUID.randomUUID(), "test-" + UUID.randomUUID() + "@example.com"));
     }
 
     private Artist persistArtist() {

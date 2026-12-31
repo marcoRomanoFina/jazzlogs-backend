@@ -26,8 +26,9 @@ public class User {
     @GeneratedValue
     private UUID id;
 
-    @Column(name = "supabase_user_id", nullable = false, unique = true)
-    private UUID supabaseUserId;
+    /** The user's id at the auth provider (Clerk) — the token's subject. */
+    @Column(name = "auth_user_id", nullable = false, unique = true)
+    private String authUserId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -53,27 +54,53 @@ public class User {
 
     private Instant lastLoginAt;
 
-    public User(UUID supabaseUserId, String email) {
-        this.supabaseUserId = supabaseUserId;
+    public User(String authUserId, String email) {
+        this.authUserId = authUserId;
         this.email = email;
         this.role = UserRole.USER;
         this.status = UserStatus.ACTIVE;
     }
 
-    /** @param email from the JWT claim; only overwrites the stored one when present. */
-    public void recordLogin(String email) {
+    /**
+     * Refreshes what the auth provider (Clerk) says about the user, from the
+     * claims of the token they just came in with. Each value only overwrites
+     * the stored one when present, so a token that lacks a claim never wipes it.
+     *
+     * @param email       the primary email address
+     * @param username    their Clerk username — unique there, so it becomes the displayName
+     * @param firstName   their first name, if they gave one
+     */
+    public void recordLogin(String email, String username, String firstName) {
         this.lastLoginAt = Instant.now();
-        if (email != null) {
+        if (hasText(email)) {
             this.email = email;
+        }
+        if (hasText(username)) {
+            this.displayName = username;
+        }
+        if (hasText(firstName)) {
+            this.firstName = firstName;
         }
     }
 
+    /** What to call them when talking to them: their first name if they gave one, else their displayName; null if neither. */
+    public String nameToGreet() {
+        if (hasText(firstName)) {
+            return firstName;
+        }
+        return hasText(displayName) ? displayName : null;
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
     /**
-     * displayName stays null until the user actually sets one — that null is
-     * a real signal (UserResponse.from surfaces it as-is, so the frontend
-     * can prompt onboarding), not a bug. Everywhere else a name gets shown
-     * to someone other than the user themself (note authorship,
-     * batched author-name lookups, chat context for the LLM), read this
+     * displayName is the user's Clerk username, copied on each login (see
+     * recordLogin); it stays null until a token brings one — a real signal
+     * (UserResponse.from surfaces it as-is), not a bug. Everywhere a name gets
+     * shown to someone other than the user themself (note authorship,
+     * batched author-name lookups), read this
      * instead of the raw field: falling back to the email's local part
      * keeps those call sites from ever handling a null, notably
      * Collectors.toMap(User::getId, ...), which throws on any null value.

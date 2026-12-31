@@ -22,7 +22,7 @@ public class UserService {
     private final Neo4jAsyncSyncExecutor syncExecutor;
 
     /**
-     * Looks up the user behind {@code jwt} by Supabase user id, creating one
+     * Looks up the user behind {@code jwt} by their auth provider id, creating one
      * on first login instead of 404ing — every authenticated request goes
      * through this, so there's no separate signup step.
      *
@@ -30,13 +30,13 @@ public class UserService {
      * @return the existing or newly-created user, with {@code lastLoginAt}/{@code email} refreshed
      */
     public User resolveFromJwt(Jwt jwt) {
-        UUID supabaseUserId = UUID.fromString(jwt.getSubject());
+        String authUserId = jwt.getSubject();
         String email = jwt.getClaimAsString("email");
 
-        Optional<User> existing = userRepository.findBySupabaseUserId(supabaseUserId);
-        User user = existing.orElseGet(() -> new User(supabaseUserId, email));
+        Optional<User> existing = userRepository.findByAuthUserId(authUserId);
+        User user = existing.orElseGet(() -> new User(authUserId, email));
 
-        user.recordLogin(email);
+        user.recordLogin(email, jwt.getClaimAsString("username"), jwt.getClaimAsString("first_name"));
         User saved = userRepository.save(user);
 
         // Same "a graph outage must never block the Postgres write it's

@@ -12,9 +12,9 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 @Configuration
 public class OpenApiConfig {
 
-    private static final String BEARER_SCHEME = "supabaseJwt";
+    private static final String BEARER_SCHEME = "bearerJwt";
 
-    // Every route except /public/** requires a Supabase JWT (see
+    // Every route except /public/** requires a Clerk JWT (see
     // SecurityConfig) — declaring the scheme here means Postman/Swagger UI
     // already know to send it as "Authorization: Bearer <token>" once you
     // paste one in, instead of guessing per-request.

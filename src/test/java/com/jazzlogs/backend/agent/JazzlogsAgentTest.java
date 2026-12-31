@@ -90,7 +90,7 @@ class JazzlogsAgentTest {
         ReflectionTestUtils.setField(agent, "maxIterations", 6);
         ReflectionTestUtils.setField(agent, "maxToolCallsPerTurn", 4);
 
-        User user = new User(UUID.randomUUID(), "test@example.com");
+        User user = new User("user_" + UUID.randomUUID(), "test@example.com");
         chat = new Chat(user, null);
         sink = new RecordingSink();
     }

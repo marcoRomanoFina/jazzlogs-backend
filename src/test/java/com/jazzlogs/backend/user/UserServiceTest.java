@@ -52,9 +52,9 @@ class UserServiceTest {
 
     @Test
     void newUser_dispatchesUserCreatedSync_withRealUserIdAndWorkingGraphWrite() {
-        UUID supabaseUserId = UUID.randomUUID();
-        Jwt jwt = mockJwt(supabaseUserId, "marco@example.com");
-        when(userRepository.findBySupabaseUserId(supabaseUserId)).thenReturn(Optional.empty());
+        String authUserId = "user_" + UUID.randomUUID();
+        Jwt jwt = mockJwt(authUserId, "marco@example.com");
+        when(userRepository.findByAuthUserId(authUserId)).thenReturn(Optional.empty());
         when(userRepository.save(any())).thenAnswer(invocation -> {
             User user = invocation.getArgument(0);
             ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
@@ -78,11 +78,11 @@ class UserServiceTest {
 
     @Test
     void returningUser_neverDispatchesUserCreatedSync() {
-        UUID supabaseUserId = UUID.randomUUID();
-        Jwt jwt = mockJwt(supabaseUserId, "marco@example.com");
-        User existing = new User(supabaseUserId, "marco@example.com");
+        String authUserId = "user_" + UUID.randomUUID();
+        Jwt jwt = mockJwt(authUserId, "marco@example.com");
+        User existing = new User(authUserId, "marco@example.com");
         ReflectionTestUtils.setField(existing, "id", UUID.randomUUID());
-        when(userRepository.findBySupabaseUserId(supabaseUserId)).thenReturn(Optional.of(existing));
+        when(userRepository.findByAuthUserId(authUserId)).thenReturn(Optional.of(existing));
         when(userRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.resolveFromJwt(jwt);
@@ -90,9 +90,26 @@ class UserServiceTest {
         verify(syncExecutor, never()).sync(any(), any(), any());
     }
 
-    private static Jwt mockJwt(UUID subject, String email) {
+    @Test
+    void login_copiesTheUsernameAndFirstName_andAMissingClaimNeverWipesThem() {
+        String authUserId = "user_" + UUID.randomUUID();
+        User existing = new User(authUserId, "marco@example.com");
+        when(userRepository.findByAuthUserId(authUserId)).thenReturn(Optional.of(existing));
+        when(userRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Jwt withNames = mockJwt(authUserId, "marco@example.com");
+        when(withNames.getClaimAsString("username")).thenReturn("marcorf");
+        when(withNames.getClaimAsString("first_name")).thenReturn("Marco");
+        service.resolveFromJwt(withNames);
+        service.resolveFromJwt(mockJwt(authUserId, "marco@example.com"));
+
+        assertThat(existing.getDisplayName()).isEqualTo("marcorf");
+        assertThat(existing.getFirstName()).isEqualTo("Marco");
+    }
+
+    private static Jwt mockJwt(String subject, String email) {
         Jwt jwt = mock(Jwt.class);
-        when(jwt.getSubject()).thenReturn(subject.toString());
+        when(jwt.getSubject()).thenReturn(subject);
         when(jwt.getClaimAsString("email")).thenReturn(email);
         return jwt;
     }

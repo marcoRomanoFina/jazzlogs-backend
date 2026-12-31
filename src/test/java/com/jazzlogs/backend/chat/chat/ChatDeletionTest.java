@@ -103,7 +103,7 @@ class ChatDeletionTest {
     }
 
     private User persistUser() {
-        return userRepository.save(new User(UUID.randomUUID(), "chat-delete-" + UUID.randomUUID() + "@example.com"));
+        return userRepository.save(new User("user_" + UUID.randomUUID(), "chat-delete-" + UUID.randomUUID() + "@example.com"));
     }
 
     private Chat persistChatWithHistory(User owner) {

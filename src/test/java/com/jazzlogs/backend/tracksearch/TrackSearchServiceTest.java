@@ -99,7 +99,7 @@ class TrackSearchServiceTest {
 
     @BeforeEach
     void setUp() {
-        userId = userRepository.save(new User(UUID.randomUUID(), "searcher-" + UUID.randomUUID() + "@example.com")).getId();
+        userId = userRepository.save(new User("user_" + UUID.randomUUID(), "searcher-" + UUID.randomUUID() + "@example.com")).getId();
         when(embeddingService.embedBatch(anyList())).thenAnswer(call ->
             call.<List<String>>getArgument(0).stream().map(text -> direction(text.contains("nocturne") ? 0 : 1)).toList());
         when(embeddingService.embed(PHRASE)).thenReturn(direction(0));

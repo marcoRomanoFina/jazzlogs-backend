@@ -77,7 +77,7 @@ class ChatExchangeServiceTest {
 
         // The user's own id is assigned on save, which never happens here — set it by hand.
         chatOwnerId = UUID.randomUUID();
-        User owner = new User(UUID.randomUUID(), "test@example.com");
+        User owner = new User("user_" + UUID.randomUUID(), "test@example.com");
         ReflectionTestUtils.setField(owner, "id", chatOwnerId);
         chat = new Chat(owner, null);
     }

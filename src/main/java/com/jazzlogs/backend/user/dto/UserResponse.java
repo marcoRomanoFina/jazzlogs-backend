@@ -8,9 +8,9 @@ import com.jazzlogs.backend.user.UserRole;
 /**
  * The current user, as returned by {@code GET /me}.
  *
- * @param id          the user's own id (not the Supabase auth id)
+ * @param id          the user's own id (not the auth provider's id)
  * @param email       from the JWT, kept in sync on every login
- * @param displayName {@code null} until the user sets one — a real signal, not a bug (see {@link User#getDisplayName})
+ * @param displayName their Clerk username; {@code null} until a token brings one — a real signal, not a bug (see {@link User#getResolvedDisplayName})
  * @param role        determines admin-only access
  */
 public record UserResponse(

@@ -40,7 +40,7 @@ class AgentOrchestratorTest {
         Executor synchronousExecutor = Runnable::run;
         orchestrator = new AgentOrchestrator(agent, synchronousExecutor);
 
-        User user = new User(UUID.randomUUID(), "test@example.com");
+        User user = new User("user_" + UUID.randomUUID(), "test@example.com");
         chat = new Chat(user, null);
     }
 
