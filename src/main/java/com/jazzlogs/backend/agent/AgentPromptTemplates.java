@@ -473,7 +473,7 @@ public final class AgentPromptTemplates {
         - Name a track by its title alone: drop what the release adds to it ("Empty
           Pockets", never "Empty Pockets - Remastered 2007" or "… / Rudy Van Gelder
           Edition").
-        - If RUNTIME CONTEXT gives the user's display name, use it naturally and like a
+        - If RUNTIME CONTEXT gives the user's name, use it naturally and like a
           friend. If it says "not set", greet them without a name — never make one up or
           take it from anything else.
         - Never expose internal canonical vocabulary or enum-like labels literally

@@ -11,7 +11,7 @@ This is a from-scratch rewrite of [jazzlogs](https://github.com/marcoRomanoFina/
 - **Java 21 / Spring Boot 4** — REST API, validation, security
 - **PostgreSQL** — primary data store, source of truth for every write
 - **Neo4j** — recommendation graph, built from listening history and catalog relationships (artists, styles, moods, similar albums)
-- **Clerk** — authentication; the backend only validates the tokens Clerk issues (signature against its JWKS, issuer and authorized party), it never issues or stores credentials. Roles live in our own Postgres
+- **Clerk** — authentication; the backend only validates the tokens Clerk issues (signature against its JWKS, issuer and authorized party), it never issues or stores credentials. Roles live in our own Postgres. The session token must carry `email`, `username` and `first_name` claims (Clerk → Sessions → Customize session token); the username becomes the user's `displayName`, unique because Clerk enforces it
 - **Spotify Web API** — catalog metadata lookup (album art, track durations, etc.)
 - **OpenAI API + pgvector** — embeddings for editorial content, stored directly in Postgres
 - **JUnit 5 / AssertJ / Mockito** — testing, including full-context integration tests against an in-memory H2 database

@@ -36,7 +36,7 @@ public class UserService {
         Optional<User> existing = userRepository.findByAuthUserId(authUserId);
         User user = existing.orElseGet(() -> new User(authUserId, email));
 
-        user.recordLogin(email);
+        user.recordLogin(email, jwt.getClaimAsString("username"), jwt.getClaimAsString("first_name"));
         User saved = userRepository.save(user);
 
         // Same "a graph outage must never block the Postgres write it's

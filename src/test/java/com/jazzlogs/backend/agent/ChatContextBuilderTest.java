@@ -102,12 +102,26 @@ class ChatContextBuilderTest {
         assertThat(developerText).doesNotContain("Buenos_Aires").doesNotContain("User timezone");
     }
 
-    // The email fallback reads like a username ("test"), not a name to greet a friend by.
+    // The email fallback ("test") is not a name to greet a friend by.
     @Test
-    void runtimeContext_withNoDisplayNameSet_saysSo_insteadOfUsingTheEmail() {
+    void runtimeContext_withNoNameAtAll_saysSo_insteadOfUsingTheEmail() {
         String developerText = textOf(builder.buildInput(chat, "Hi", null).get(0));
 
-        assertThat(developerText).contains("User display name: not set").doesNotContain("User display name: test");
+        assertThat(developerText).contains("User name: not set").doesNotContain("User name: test");
+    }
+
+    @Test
+    void runtimeContext_greetsByFirstName_overTheUsername() {
+        chat.getUser().recordLogin("test@example.com", "marcorf", "Marco");
+
+        assertThat(textOf(builder.buildInput(chat, "Hi", null).get(0))).contains("User name: Marco\n");
+    }
+
+    @Test
+    void runtimeContext_withNoFirstName_fallsBackToTheUsername() {
+        chat.getUser().recordLogin("test@example.com", "marcorf", null);
+
+        assertThat(textOf(builder.buildInput(chat, "Hi", null).get(0))).contains("User name: marcorf\n");
     }
 
     @Test

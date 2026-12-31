@@ -90,6 +90,23 @@ class UserServiceTest {
         verify(syncExecutor, never()).sync(any(), any(), any());
     }
 
+    @Test
+    void login_copiesTheUsernameAndFirstName_andAMissingClaimNeverWipesThem() {
+        String authUserId = "user_" + UUID.randomUUID();
+        User existing = new User(authUserId, "marco@example.com");
+        when(userRepository.findByAuthUserId(authUserId)).thenReturn(Optional.of(existing));
+        when(userRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Jwt withNames = mockJwt(authUserId, "marco@example.com");
+        when(withNames.getClaimAsString("username")).thenReturn("marcorf");
+        when(withNames.getClaimAsString("first_name")).thenReturn("Marco");
+        service.resolveFromJwt(withNames);
+        service.resolveFromJwt(mockJwt(authUserId, "marco@example.com"));
+
+        assertThat(existing.getDisplayName()).isEqualTo("marcorf");
+        assertThat(existing.getFirstName()).isEqualTo("Marco");
+    }
+
     private static Jwt mockJwt(String subject, String email) {
         Jwt jwt = mock(Jwt.class);
         when(jwt.getSubject()).thenReturn(subject);
