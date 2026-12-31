@@ -3,6 +3,8 @@ package com.jazzlogs.backend.agent.tools;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -141,7 +143,8 @@ class FindTracksToolTest {
             Map.of(VocabularyDimension.MOOD, List.of("RELAXED")),
             new Passage(BlockContentCategory.MOOD_AND_ATMOSPHERE, "It barely moves.", 0.71),
             true,
-            "LEADER"
+            "LEADER",
+            4.5
         )));
 
         ToolExecutionResult result = tool.execute(callWith("{\"lookingFor\":\"late and quiet\"}"), USER_ID);
@@ -161,6 +164,30 @@ class FindTracksToolTest {
         assertThat(candidate.get("closestPassage").get("similarity").asDouble()).isEqualTo(0.71);
         assertThat(candidate.get("alreadyListened").asBoolean()).isTrue();
         assertThat(candidate.get("artistRole").asText()).isEqualTo("LEADER");
+        assertThat(candidate.get("yourRating").asDouble()).isEqualTo(4.5);
+    }
+
+    // Valid codes the catalog has nothing with yet: the model is told to drop
+    // them all at once, instead of loosening the search one tag at a time.
+    @Test
+    void noCandidates_namesTheRequestedTagsNoLogCarries() throws Exception {
+        when(trackSearchService.search(any(), any())).thenReturn(List.of());
+        when(trackSearchService.requestedTagsNoLogCarries(any())).thenReturn(List.of("JAZZ_FUSION", "ROCK_BEAT"));
+
+        ToolExecutionResult result = tool.execute(callWith("{\"styles\":[\"JAZZ_FUSION\"],\"rhythms\":[\"ROCK_BEAT\"]}"), USER_ID);
+
+        assertThat(JSON.readTree(result.payload()).get("content").asText())
+            .contains("No log in the catalog carries JAZZ_FUSION, ROCK_BEAT", "drop them");
+    }
+
+    @Test
+    void onlyRated_isPassedOn_andTheSummarySaysHowTheyAreOrdered() throws Exception {
+        when(trackSearchService.search(any(), any())).thenReturn(List.of());
+
+        ToolExecutionResult result = tool.execute(callWith("{\"onlyRated\":true,\"contexts\":[\"MORNING_COFFEE\"]}"), USER_ID);
+
+        verify(trackSearchService).search(argThat(TrackSearchCriteria::onlyRated), eq(USER_ID));
+        assertThat(JSON.readTree(result.payload()).get("content").asText()).contains("Nothing they rated matches");
     }
 
     @Test

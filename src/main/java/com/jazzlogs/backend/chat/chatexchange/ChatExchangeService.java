@@ -11,6 +11,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.jazzlogs.backend.chat.CatalogItemType;
 import com.jazzlogs.backend.chat.chat.Chat;
@@ -80,10 +82,29 @@ public class ChatExchangeService {
         boolean hasWinners = winners.map(w -> !w.isEmpty()).orElse(false);
         boolean hasSummary = updatedSessionSummary != null && !updatedSessionSummary.isBlank();
         if (hasWinners || hasSummary) {
-            chatRecommendationMemoryService.syncMemoryUpdate(chat.getId(), winners.orElse(null), updatedSessionSummary);
+            UUID chatId = chat.getId();
+            List<WinnerReference> newWinners = winners.orElse(null);
+            // Only once this transaction has committed: the update runs on another
+            // thread, and until then a brand-new chat does not exist for it yet, so
+            // it would be taken for a deleted one and the first turn's memory lost.
+            runAfterCommit(() -> chatRecommendationMemoryService.syncMemoryUpdate(chatId, newWinners, updatedSessionSummary));
         }
 
         return toChatExchangeDto(saved, winnerCards.orElse(null));
+    }
+
+    /** Runs {@code action} once the current transaction commits, or right away outside one. */
+    private static void runAfterCommit(Runnable action) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            action.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                action.run();
+            }
+        });
     }
 
     /**

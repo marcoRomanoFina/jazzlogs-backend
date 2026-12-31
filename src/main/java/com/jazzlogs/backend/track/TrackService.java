@@ -87,7 +87,7 @@ public class TrackService {
                 return new Track(
                     album,
                     data.spotifyTrackId(),
-                    data.name(),
+                    hasText(request.name()) ? request.name().strip() : data.name(),
                     data.durationMs(),
                     data.spotifyUrl(),
                     data.imageUrl(),
@@ -134,6 +134,10 @@ public class TrackService {
             });
     }
 
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
     /** Same "resolve, don't overwrite" contract as {@link #resolveOrCreateArtist} — upsert by spotifyAlbumId. */
     private Album resolveOrCreateAlbum(SpotifyTrackAlbumData data, List<Artist> artists) {
         return albumRepository.findBySpotifyAlbumId(data.spotifyAlbumId())
@@ -148,8 +152,15 @@ public class TrackService {
             });
     }
 
+    /**
+     * A re-post refreshes the track's Spotify data and editable fields, but
+     * never its name from Spotify: that would undo a curated title. Only a
+     * name given in the request renames it.
+     */
     private Track applyToExisting(Track track, SpotifyTrackData data, CreateTrackRequest request) {
-        track.setName(data.name());
+        if (hasText(request.name())) {
+            track.setName(request.name().strip());
+        }
         track.setDurationMs(data.durationMs());
         track.setSpotifyUrl(data.spotifyUrl());
         track.setImageUrl(data.imageUrl());

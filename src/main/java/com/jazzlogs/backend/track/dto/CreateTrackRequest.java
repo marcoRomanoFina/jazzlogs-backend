@@ -8,8 +8,12 @@ import com.jazzlogs.backend.track.CompositionType;
 import com.jazzlogs.backend.track.TempoFeel;
 
 /**
- * spotifyTrackId is required — name/durationMs/spotifyUrl come from Spotify
- * (see TrackService.createOrUpdateTrack), not from this request. trackNumber
+ * spotifyTrackId is required — durationMs/spotifyUrl come from Spotify
+ * (see TrackService.createOrUpdateTrack), not from this request. name is
+ * optional and wins over Spotify's: Spotify's titles carry release suffixes
+ * ("- Remastered 2007", "/ Rudy Van Gelder Edition") the catalog doesn't
+ * want. Left out, a new track takes Spotify's name and an existing one keeps
+ * the name it has. trackNumber
  * isn't here at all: it's assigned by upload order, not by Spotify's own
  * numbering (which counts bonus/alternate takes we often skip), and only
  * feeds the CONTAINS relationship property in Neo4j — it's not a column on
@@ -18,6 +22,7 @@ import com.jazzlogs.backend.track.TempoFeel;
  */
 public record CreateTrackRequest(
     @NotBlank String spotifyTrackId,
+    String name,
     VocalProfile vocalProfile,
     Level energy,
     Level accessibility,

@@ -3,6 +3,7 @@ package com.jazzlogs.backend.tracksearch;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -35,12 +37,15 @@ import com.jazzlogs.backend.editorial.dto.BlockRequest;
 import com.jazzlogs.backend.editorial.dto.TrackEditorialRequest;
 import com.jazzlogs.backend.embedding.EmbeddingService;
 import com.jazzlogs.backend.graph.GraphService;
+import com.jazzlogs.backend.graph.TagCount;
 import com.jazzlogs.backend.graph.TaggedTrack;
 import com.jazzlogs.backend.graph.VocabularyDimension;
 import com.jazzlogs.backend.listen.ListenService;
 import com.jazzlogs.backend.track.PerformanceRole;
 import com.jazzlogs.backend.track.Track;
 import com.jazzlogs.backend.track.TrackRepository;
+import com.jazzlogs.backend.trackrating.TrackRating;
+import com.jazzlogs.backend.trackrating.TrackRatingRepository;
 import com.jazzlogs.backend.user.User;
 import com.jazzlogs.backend.user.UserRepository;
 import com.jazzlogs.backend.vocabulary.MoodVocabulary;
@@ -81,6 +86,9 @@ class TrackSearchServiceTest {
     @Autowired
     private ListenService listenService;
 
+    @Autowired
+    private TrackRatingRepository trackRatingRepository;
+
     @MockitoBean
     private GraphService graphService;
 
@@ -99,7 +107,7 @@ class TrackSearchServiceTest {
 
     @Test
     void nothingToSearchBy_isRejected() {
-        TrackSearchCriteria empty = new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, null, null, "   ");
+        TrackSearchCriteria empty = new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, null, null, "   ", false);
 
         assertThatThrownBy(() -> trackSearchService.search(empty, userId)).isInstanceOf(IllegalArgumentException.class);
     }
@@ -199,7 +207,7 @@ class TrackSearchServiceTest {
             .thenReturn(List.of(new TaggedTrack(track.getId(), Map.of())));
 
         List<TrackCandidate> result = trackSearchService.search(
-            new TrackSearchCriteria(null, null, null, null, null, null, null, null, albumId, null, null, null), userId
+            new TrackSearchCriteria(null, null, null, null, null, null, null, null, albumId, null, null, null, false), userId
         );
 
         assertThat(result).extracting(TrackCandidate::entityName).containsExactly("Scoped Track");
@@ -216,7 +224,7 @@ class TrackSearchServiceTest {
             .thenReturn(Map.of(sideman.getId(), "SIDEMAN", leader.getId(), "LEADER"));
 
         List<TrackCandidate> result = trackSearchService.search(
-            new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, artistId, null, null), userId
+            new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, artistId, null, null, false), userId
         );
 
         assertThat(result).extracting(TrackCandidate::entityName).containsExactly("As Leader", "As Sideman");
@@ -232,7 +240,7 @@ class TrackSearchServiceTest {
         when(graphService.findArtistRolesOnTracks(eq(artistId), anyList())).thenReturn(Map.of(leader.getId(), "LEADER"));
 
         List<TrackCandidate> result = trackSearchService.search(
-            new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, artistId, PerformanceRole.LEADER, null),
+            new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, artistId, PerformanceRole.LEADER, null, false),
             userId
         );
 
@@ -242,7 +250,7 @@ class TrackSearchServiceTest {
     @Test
     void artistRoleWithoutAnArtist_isRejected() {
         assertThatThrownBy(() -> new TrackSearchCriteria(
-            null, null, null, null, null, null, null, null, null, null, PerformanceRole.LEADER, "something"
+            null, null, null, null, null, null, null, null, null, null, PerformanceRole.LEADER, "something", false
         )).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -254,7 +262,7 @@ class TrackSearchServiceTest {
             .thenReturn(List.of(new TaggedTrack(track.getId(), Map.of())));
 
         List<TrackCandidate> result = trackSearchService.search(
-            new TrackSearchCriteria(null, null, null, null, null, null, null, null, albumId, null, null, null), userId
+            new TrackSearchCriteria(null, null, null, null, null, null, null, null, albumId, null, null, null, false), userId
         );
 
         assertThat(result.get(0).artistRole()).isNull();
@@ -270,7 +278,7 @@ class TrackSearchServiceTest {
             .thenReturn(List.of(new TaggedTrack(quiet.getId(), Map.of())));
 
         List<TrackCandidate> result = trackSearchService.search(
-            new TrackSearchCriteria(null, null, null, null, null, Level.LOW, null, null, null, null, null, null), userId
+            new TrackSearchCriteria(null, null, null, null, null, Level.LOW, null, null, null, null, null, null, false), userId
         );
 
         assertThat(result).extracting(TrackCandidate::entityName).containsExactly("Low Energy");
@@ -303,8 +311,55 @@ class TrackSearchServiceTest {
         assertThat(result).extracting(TrackCandidate::entityName).containsExactly("Still Here");
     }
 
+    @Test
+    void requestedTagsNoLogCarries_areTheOnesMissingFromEveryLog() {
+        when(graphService.countTagsAmong(anyCollection())).thenReturn(Map.of(
+            VocabularyDimension.MOOD, List.of(new TagCount("RELAXED", 3))
+        ));
+        TrackSearchCriteria criteria = new TrackSearchCriteria(
+            null, List.of(MoodVocabulary.RELAXED, MoodVocabulary.MELANCHOLIC), null, null, null,
+            null, null, null, null, null, null, null, false
+        );
+
+        assertThat(trackSearchService.requestedTagsNoLogCarries(criteria)).containsExactly("MELANCHOLIC");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void onlyRated_searchesTheirRatedTracks_highestFirst() {
+        Track good = persistTrackWithLog("Rated Four", "plain");
+        Track best = persistTrackWithLog("Rated Five", "plain");
+        Track unrated = persistTrackWithLog("Not Rated", "plain");
+        User user = userRepository.findById(userId).orElseThrow();
+        trackRatingRepository.save(new TrackRating(user, good, new BigDecimal("4.0")));
+        trackRatingRepository.save(new TrackRating(user, best, new BigDecimal("5.0")));
+        // The graph's own order puts the lower rated one first; the rating must win.
+        when(graphService.findTracksByTags(any(), eq(null), eq(null), any(), any(), anyInt()))
+            .thenReturn(List.of(new TaggedTrack(good.getId(), Map.of()), new TaggedTrack(best.getId(), Map.of())));
+
+        List<TrackCandidate> result = trackSearchService.search(
+            new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, null, null, null, true), userId
+        );
+
+        assertThat(result).extracting(TrackCandidate::entityName).containsExactly("Rated Five", "Rated Four");
+        assertThat(result).extracting(TrackCandidate::yourRating).containsExactly(5.0, 4.0);
+        ArgumentCaptor<Collection<UUID>> onlyAmong = ArgumentCaptor.forClass(Collection.class);
+        verify(graphService).findTracksByTags(any(), eq(null), eq(null), any(), onlyAmong.capture(), anyInt());
+        assertThat(onlyAmong.getValue()).containsExactlyInAnyOrder(good.getId(), best.getId()).doesNotContain(unrated.getId());
+    }
+
+    @Test
+    void onlyRated_withNothingRated_isEmpty_withoutAskingTheGraph() {
+        List<TrackCandidate> result = trackSearchService.search(
+            new TrackSearchCriteria(null, null, null, null, null, null, null, null, null, null, null, null, true), userId
+        );
+
+        assertThat(result).isEmpty();
+        verify(graphService, never()).findTracksByTags(any(), any(), any(), any(), any(), anyInt());
+    }
+
     private static TrackSearchCriteria moods(String lookingFor, MoodVocabulary... moods) {
-        return new TrackSearchCriteria(null, List.of(moods), null, null, null, null, null, null, null, null, null, lookingFor);
+        return new TrackSearchCriteria(null, List.of(moods), null, null, null, null, null, null, null, null, null, lookingFor, false);
     }
 
     /** A unit vector along one axis — two different axes are as unrelated as two meanings can be. */

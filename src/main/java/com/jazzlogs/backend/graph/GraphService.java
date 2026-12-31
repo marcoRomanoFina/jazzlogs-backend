@@ -2,8 +2,10 @@ package com.jazzlogs.backend.graph;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -969,6 +971,167 @@ public class GraphService {
                 .toList());
     }
 
+    /**
+     * Records what a user told the agent they like or dislike, as a {@code
+     * LIKES} or {@code DISLIKES} edge from their {@code User} node, and removes
+     * the opposite edge if there was one: the latest thing they said wins.
+     * Recording the same thing again only refreshes when it was said.
+     *
+     * @param target the target's id (track, artist) or vocabulary code (tags)
+     * @return false if there is no such node in the graph, so nothing was recorded
+     */
+    public boolean recordTaste(UUID userId, TastePolarity polarity, TasteTargetType type, String target) {
+        // Label, key and relationship types come from enums, never from the model's input,
+        // so splicing them into the query is safe; the values themselves are bound.
+        String query = """
+            MATCH (t:%s {%s: $target})
+            MERGE (u:User {id: $userId})
+            WITH u, t
+            OPTIONAL MATCH (u)-[old:%s]->(t)
+            DELETE old
+            MERGE (u)-[r:%s]->(t)
+            SET r.at = datetime()
+            RETURN count(r) AS recorded
+            """.formatted(type.label(), type.key(), polarity.opposite().name(), polarity.name());
+        return writeReturning("record " + polarity + " " + type + "=" + target + " for user=" + userId, () ->
+            neo4jClient.query(query)
+                .bind(target).to("target")
+                .bind(userId.toString()).to("userId")
+                .fetch()
+                .one()
+                .map(row -> ((Number) row.get("recorded")).longValue() > 0)
+                .orElse(false));
+    }
+
+    /**
+     * Forgets what the user told the agent about a target, whether they liked
+     * or disliked it: removes the {@code LIKES} or {@code DISLIKES} edge from
+     * their {@code User} node.
+     *
+     * @param target the target's id (track, artist) or vocabulary code (tags)
+     * @return false if nothing was known about it, so nothing was forgotten
+     */
+    public boolean forgetTaste(UUID userId, TasteTargetType type, String target) {
+        // Label and key come from the enum, never from the model's input; the values are bound.
+        String query = """
+            MATCH (:User {id: $userId})-[r:LIKES|DISLIKES]->(:%s {%s: $target})
+            DELETE r
+            RETURN count(*) AS forgotten
+            """.formatted(type.label(), type.key());
+        return writeReturning("forget " + type + "=" + target + " for user=" + userId, () ->
+            neo4jClient.query(query)
+                .bind(target).to("target")
+                .bind(userId.toString()).to("userId")
+                .fetch()
+                .one()
+                .map(row -> ((Number) row.get("forgotten")).longValue() > 0)
+                .orElse(false));
+    }
+
+    /**
+     * For each of {@code candidateIds} that carries at least one of the
+     * requested codes in every dimension asked for, how it connects to {@code
+     * seedTrackIds}: the musicians and tags they share. Also returns the
+     * candidate's own artists and tags, so the caller can match them against
+     * what the user said they like or dislike.
+     *
+     * @param requiredCodes per dimension, the codes a candidate must carry at least
+     *                      one of; a missing or empty dimension does not filter
+     */
+    @SuppressWarnings("unchecked")
+    public List<TasteConnections> findTasteConnections(
+        Collection<UUID> candidateIds, Collection<UUID> seedTrackIds, Map<VocabularyDimension, List<String>> requiredCodes
+    ) {
+        List<String> tagLabels = Arrays.stream(TasteTargetType.values())
+            .filter(type -> !type.isCatalogEntity())
+            .map(TasteTargetType::label)
+            .toList();
+        return read("find taste connections", () ->
+            neo4jClient.query("""
+                    MATCH (c:Track) WHERE c.id IN $candidateIds
+                      AND (size($styleCodes) = 0 OR EXISTS { (c)-[:BELONGS_TO]->(x:Style) WHERE x.code IN $styleCodes })
+                      AND (size($moodCodes) = 0 OR EXISTS { (c)-[:EVOKES_MOOD]->(x:Mood) WHERE x.code IN $moodCodes })
+                      AND (size($contextCodes) = 0 OR EXISTS { (c)-[:PERFECT_FOR]->(x:Context) WHERE x.code IN $contextCodes })
+                      AND (size($rhythmCodes) = 0 OR EXISTS { (c)-[:HAS_RHYTHM]->(x:Rhythm) WHERE x.code IN $rhythmCodes })
+                      AND (size($instrumentCodes) = 0 OR EXISTS { (c)-[:FEATURES_INSTRUMENT]->(x:Instrument) WHERE x.code IN $instrumentCodes })
+                    RETURN c.id AS trackId, c.name AS trackName,
+                      [(s:Track)<-[:PERFORMED_ON]-(a:Artist)-[:PERFORMED_ON]->(c) WHERE s.id IN $seedIds AND s <> c
+                        | {artistId: a.id, artistName: a.name, viaId: s.id, viaName: s.name}] AS sharedMusicians,
+                      [(s:Track)-[r]->(t)<-[r2]-(c) WHERE s.id IN $seedIds AND s <> c AND type(r) = type(r2)
+                          AND labels(t)[0] IN $tagLabels
+                        | {label: labels(t)[0], code: t.code, name: t.label, viaId: s.id, viaName: s.name}] AS sharedTags,
+                      [(a:Artist)-[:PERFORMED_ON]->(c) | {id: a.id, name: a.name}] AS artists,
+                      [(c)-->(t) WHERE labels(t)[0] IN $tagLabels | {label: labels(t)[0], code: t.code, name: t.label}] AS tags
+                    """)
+                .bind(candidateIds.stream().map(UUID::toString).toList()).to("candidateIds")
+                .bind(seedTrackIds.stream().map(UUID::toString).toList()).to("seedIds")
+                .bind(tagLabels).to("tagLabels")
+                .bind(requiredCodes.getOrDefault(VocabularyDimension.STYLE, List.of())).to("styleCodes")
+                .bind(requiredCodes.getOrDefault(VocabularyDimension.MOOD, List.of())).to("moodCodes")
+                .bind(requiredCodes.getOrDefault(VocabularyDimension.CONTEXT, List.of())).to("contextCodes")
+                .bind(requiredCodes.getOrDefault(VocabularyDimension.RHYTHM, List.of())).to("rhythmCodes")
+                .bind(requiredCodes.getOrDefault(VocabularyDimension.INSTRUMENT, List.of())).to("instrumentCodes")
+                .fetch()
+                .all()
+                .stream()
+                .map(row -> new TasteConnections(
+                    UUID.fromString((String) row.get("trackId")),
+                    (String) row.get("trackName"),
+                    ((List<Map<String, Object>>) row.get("sharedMusicians")).stream()
+                        .map(m -> new TasteConnections.SharedMusician(
+                            UUID.fromString((String) m.get("artistId")), (String) m.get("artistName"),
+                            UUID.fromString((String) m.get("viaId")), (String) m.get("viaName")))
+                        .toList(),
+                    ((List<Map<String, Object>>) row.get("sharedTags")).stream()
+                        .map(t -> new TasteConnections.SharedTag(
+                            TasteTargetType.fromLabel((String) t.get("label")), (String) t.get("code"), (String) t.get("name"),
+                            UUID.fromString((String) t.get("viaId")), (String) t.get("viaName")))
+                        .toList(),
+                    ((List<Map<String, Object>>) row.get("artists")).stream()
+                        .map(a -> new TasteConnections.Artist(UUID.fromString((String) a.get("id")), (String) a.get("name")))
+                        .toList(),
+                    ((List<Map<String, Object>>) row.get("tags")).stream()
+                        .map(t -> new TasteConnections.Tag(
+                            TasteTargetType.fromLabel((String) t.get("label")), (String) t.get("code"), (String) t.get("name")))
+                        .toList()
+                ))
+                .toList());
+    }
+
+    /**
+     * Everything the user told the agent they like or dislike ({@link
+     * #recordTaste}), most recently said first, capped at {@code limit}.
+     * Empty if they have no User node or have told it nothing yet.
+     */
+    public List<LearnedTaste> findLearnedTaste(UUID userId, int limit) {
+        List<String> labels = Arrays.stream(TasteTargetType.values()).map(TasteTargetType::label).toList();
+        return read("find learned taste of user=" + userId, () ->
+            neo4jClient.query("""
+                    MATCH (:User {id: $userId})-[r:LIKES|DISLIKES]->(t)
+                    WITH r, t, [l IN labels(t) WHERE l IN $labels][0] AS label
+                    WHERE label IS NOT NULL
+                    RETURN type(r) AS polarity, label,
+                           coalesce(t.id, t.code) AS target, coalesce(t.name, t.label) AS name,
+                           toString(date(r.at)) AS saidOn
+                    ORDER BY r.at DESC
+                    LIMIT $limit
+                    """)
+                .bind(userId.toString()).to("userId")
+                .bind(labels).to("labels")
+                .bind(limit).to("limit")
+                .fetch()
+                .all()
+                .stream()
+                .map(row -> new LearnedTaste(
+                    TastePolarity.valueOf((String) row.get("polarity")),
+                    TasteTargetType.fromLabel((String) row.get("label")),
+                    (String) row.get("target"),
+                    (String) row.get("name"),
+                    LocalDate.parse((String) row.get("saidOn"))
+                ))
+                .toList());
+    }
+
     /** One {@link #findTracksByTags} row; keeps only the dimensions that matched something. */
     private static TaggedTrack toTaggedTrack(Map<String, Object> row) {
         Map<VocabularyDimension, List<String>> matchedTags = new EnumMap<>(VocabularyDimension.class);
@@ -996,6 +1159,16 @@ public class GraphService {
     private void write(String description, Runnable action) {
         try {
             action.run();
+        } catch (Exception ex) {
+            log.error("Neo4j write failed: {}", description, ex);
+            throw new GraphWriteException("Neo4j write failed: " + description, ex);
+        }
+    }
+
+    /** {@link #write}, for a write whose result the caller needs. */
+    private <T> T writeReturning(String description, Supplier<T> action) {
+        try {
+            return action.get();
         } catch (Exception ex) {
             log.error("Neo4j write failed: {}", description, ex);
             throw new GraphWriteException("Neo4j write failed: " + description, ex);

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,9 @@ import com.jazzlogs.backend.editorial.dto.BlockRequest;
 import com.jazzlogs.backend.editorial.dto.TrackEditorialRequest;
 import com.jazzlogs.backend.embedding.EmbeddingService;
 import com.jazzlogs.backend.graph.GraphService;
+import com.jazzlogs.backend.graph.LearnedTaste;
+import com.jazzlogs.backend.graph.TastePolarity;
+import com.jazzlogs.backend.graph.TasteTargetType;
 import com.jazzlogs.backend.like.LikeService;
 import com.jazzlogs.backend.like.LikeableEntityType;
 import com.jazzlogs.backend.listen.ListenService;
@@ -118,7 +122,6 @@ class UserTasteReaderTest {
         Track ratedLow = persistTrackWithLog("Rated Low");
         Track someoneElses = persistTrackWithLog("Someone Else's");
 
-        listenService.markTrackListened(user.getId(), liked.getId());
         likeService.addLike(user.getId(), LikeableEntityType.EDITORIAL, trackEditorialRepository.findByTrackId(liked.getId()).orElseThrow().getId());
         trackRatingRepository.save(new TrackRating(user, rated, new BigDecimal("4.5")));
         listenService.markTrackListened(user.getId(), listened.getId());
@@ -128,12 +131,10 @@ class UserTasteReaderTest {
 
         UserTaste taste = userTasteReader.read(user.getId());
 
-        assertThat(taste.totalTracks()).isEqualTo(4);
+        // Liking a log is for the writing, not the track, so it is not activity on the track.
+        assertThat(taste.totalTracks()).isEqualTo(3);
         assertThat(taste.tracks()).extracting(TrackActivity::entityName)
-            .containsExactlyInAnyOrder("Liked Log", "Rated High", "Just Listened", "Rated Low");
-        TrackActivity likedActivity = activity(taste, "Liked Log");
-        assertThat(likedActivity.listened()).isTrue();
-        assertThat(likedActivity.likedLog()).isTrue();
+            .containsExactlyInAnyOrder("Rated High", "Just Listened", "Rated Low");
         TrackActivity ratedActivity = activity(taste, "Rated High");
         assertThat(ratedActivity.rating()).isEqualTo(4.5);
         assertThat(activity(taste, "Just Listened").savedForLater()).isTrue();
@@ -141,7 +142,7 @@ class UserTasteReaderTest {
         assertThat(taste.tasteBasedOn()).isEqualTo("FAVOURITES");
         ArgumentCaptor<Collection<UUID>> basis = ArgumentCaptor.forClass(Collection.class);
         verify(graphService).countTagsAmong(basis.capture());
-        assertThat(basis.getValue()).containsExactlyInAnyOrder(liked.getId(), rated.getId());
+        assertThat(basis.getValue()).containsExactly(rated.getId());
     }
 
     @Test
@@ -162,6 +163,21 @@ class UserTasteReaderTest {
         assertThat(taste.tracks()).isEmpty();
         assertThat(taste.tasteBasedOn()).isNull();
         verify(graphService, never()).countTagsAmong(anyCollection());
+    }
+
+    // What they said comes from the graph alone, so it shows up even before
+    // they have done anything in the app.
+    @Test
+    void whatTheyToldTheAgent_isReturnedEvenWithoutActivity() {
+        LearnedTaste dislike = new LearnedTaste(
+            TastePolarity.DISLIKES, TasteTargetType.STYLE, "FREE_JAZZ", "Free Jazz", LocalDate.of(2026, 12, 19)
+        );
+        when(graphService.findLearnedTaste(user.getId(), UserTasteReader.MAX_LEARNED)).thenReturn(List.of(dislike));
+
+        UserTaste taste = userTasteReader.read(user.getId());
+
+        assertThat(taste.learned()).containsExactly(dislike);
+        assertThat(taste.totalTracks()).isZero();
     }
 
     private static TrackActivity activity(UserTaste taste, String name) {
